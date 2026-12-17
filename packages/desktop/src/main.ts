@@ -12,7 +12,8 @@ import { inheritLoginShellEnv } from "./login-shell-env.js";
 import { createBrowserProfileCatalog } from "./features/browser-profile-catalog.js";
 import path from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
-import { hostname } from "node:os";
+import { hostname, homedir } from "node:os";
+import { applyDesktopFlavor } from "./flavor.js";
 import { pathToFileURL } from "node:url";
 import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -138,7 +139,10 @@ const DEV_SERVER_URL = process.env.EXPO_DEV_URL ?? "http://localhost:8081";
 const APP_SCHEME = "paseo";
 const PASEO_DEBUG = process.env.PASEO_DEBUG === "1";
 const DISABLE_SINGLE_INSTANCE_LOCK = process.env.PASEO_DISABLE_SINGLE_INSTANCE_LOCK === "1";
-const APP_NAME = process.env.PASEO_TEST_APP_NAME?.trim() || "Paseo";
+// Flavored builds (the Trio fork) get their own home, port and app name before anything reads them.
+const DESKTOP_FLAVOR = applyDesktopFlavor(process.env, app.getAppPath(), homedir());
+const APP_NAME =
+  process.env.PASEO_TEST_APP_NAME?.trim() || (DESKTOP_FLAVOR ? DESKTOP_FLAVOR.appName : "Paseo");
 const DESKTOP_WINDOW_CHROME_MODE = resolveDesktopWindowChromeMode({
   platform: process.platform,
   override: process.env.PASEO_DESKTOP_WINDOW_CONTROLS,

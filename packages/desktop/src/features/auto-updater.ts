@@ -20,6 +20,7 @@ import {
   type RuntimeUpdateInfo,
 } from "./app-update-service.js";
 import { configureAppUpdateFeed } from "./app-update-feed.js";
+import { isUpdateDisabledFlavor } from "../flavor.js";
 import { createAppUpdatePacing } from "./app-update-pacing.js";
 import {
   rolloutBucket,
@@ -391,7 +392,8 @@ const appUpdatePacing = createAppUpdatePacing({
 
 const appUpdateService = createAppUpdateService({
   runtime: new ElectronAppUpdateRuntime(),
-  isPackaged: () => app.isPackaged,
+  // A flavored build (Trio fork) must not read the official release feed.
+  isPackaged: () => app.isPackaged && !isUpdateDisabledFlavor(),
   now: () => Date.now(),
   bucket: async (version) => rolloutBucket(await getStagingUserId(), version),
   pacing: appUpdatePacing,
@@ -426,7 +428,7 @@ const appUpdateService = createAppUpdateService({
  * update cooldown. Call once when the app is ready. Never rejects.
  */
 export function startAppUpdatePacing(): Promise<void> {
-  if (!app.isPackaged) return Promise.resolve();
+  if (!app.isPackaged || isUpdateDisabledFlavor()) return Promise.resolve();
   return appUpdatePacing.start();
 }
 
