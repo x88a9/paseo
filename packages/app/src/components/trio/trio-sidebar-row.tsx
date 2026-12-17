@@ -1,30 +1,7 @@
-import { useCallback, type ReactElement } from "react";
-import { router, usePathname } from "expo-router";
 import Users from "lucide-react-native/icons/users";
-import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
-import { buildTrioRoute, isTrioPathname } from "@/trio/trio-routes";
 
+/** Trio's icon in the sidebar footer, its overflow menu, the phone More sheet and the Trio screen. */
 export const TrioIcon = Users;
 
-/** The Trio entry in the wide sidebar's nav group. The caller shows it only for Trio hosts. */
-export function TrioSidebarRow({
-  onBeforeNavigate,
-}: {
-  onBeforeNavigate?: () => void;
-}): ReactElement {
-  const pathname = usePathname();
-  const handlePress = useCallback(() => {
-    onBeforeNavigate?.();
-    router.push(buildTrioRoute());
-  }, [onBeforeNavigate]);
-  return (
-    <SidebarHeaderRow
-      icon={TrioIcon}
-      label="Trio"
-      onPress={handlePress}
-      isActive={isTrioPathname(pathname)}
-      testID="sidebar-trio"
-      variant="compact"
-    />
-  );
-}
+/** Trio is a product name, so its sidebar entry is not translated. */
+export const TRIO_LABEL = "Trio";

@@ -18,7 +18,7 @@ git clone https://github.com/x88a9/paseo.git; cd paseo; git checkout claude/nift
 powershell -ExecutionPolicy Bypass -File scripts\install-trio.ps1     # fürs Handy später: -Lan
 ```
 
-Danach läuft die Web-GUI auf **http://127.0.0.1:6777/**, links **Trio** (Handy: More, dann Trio). Neues Terminal öffnen, damit `paseo-trio` im PATH ist. Die Desktop-Builds aus den GitHub-Actions-Artefakten sind die experimentelle, getrennte App "Paseo Trio" (eigene App-ID, eigener Ordner `~/.paseo-trio`, Port 6777, kein Auto-Update, unsigniert). Sie ersetzen das normale Paseo nicht; die Web-GUI des Installers bleibt der Hauptweg.
+Danach läuft die Web-GUI auf **http://127.0.0.1:6777/**, Trio über das Symbol unten links in der Seitenleiste (Tooltip „Trio“) oder Strg/Cmd+K, „Trio“ tippen (Handy: More, dann Trio). Neues Terminal öffnen, damit `paseo-trio` im PATH ist. Die Desktop-Builds aus den GitHub-Actions-Artefakten sind die experimentelle, getrennte App "Paseo Trio" (eigene App-ID, eigener Ordner `~/.paseo-trio`, Port 6777, kein Auto-Update, unsigniert). Sie ersetzen das normale Paseo nicht; die Web-GUI des Installers bleibt der Hauptweg.
 
 ## 2. Logins (einmalig, nie in Paseo eintragen)
 

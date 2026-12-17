@@ -34,7 +34,7 @@ import {
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { useOpenSidebarUsage, useUsageInSidebar } from "@/usage";
 import { buildSchedulesRoute } from "@/utils/host-routes";
-import { TrioIcon } from "@/components/trio/trio-sidebar-row";
+import { TRIO_LABEL, TrioIcon } from "@/components/trio/trio-sidebar-row";
 import { buildTrioRoute } from "@/trio/trio-routes";
 import { useTrioAvailable } from "@/trio/use-trio";
 
@@ -162,7 +162,7 @@ export function PhoneMoreSheet({
         </DropdownMenuItem>
         {showTrio ? (
           <DropdownMenuItem testID="sidebar-trio" leading={trioLeading} onSelect={openTrio}>
-            Trio
+            {TRIO_LABEL}
           </DropdownMenuItem>
         ) : null}
         {pluginItems.length > 0 ? (

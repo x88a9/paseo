@@ -505,7 +505,7 @@ function TrioDiff({ serverId, run }: { serverId: string; run: TrioRunRecord }) {
 
 function DiffLine({ line, kind }: { line: string; kind: TrioDiffLineKind }) {
   return (
-    <Text style={[styles.diffLine, DIFF_LINE_STYLES[kind]]} selectable>
+    <Text style={[styles.diffLine, diffLineStyle(kind)]} selectable>
       {line.length > 0 ? line : " "}
     </Text>
   );
@@ -758,10 +758,19 @@ const styles = StyleSheet.create((theme) => ({
   },
 }));
 
-const DIFF_LINE_STYLES: Record<TrioDiffLineKind, object> = {
-  file: styles.diffFile,
-  hunk: styles.diffHunk,
-  add: styles.diffAdd,
-  remove: styles.diffRemove,
-  context: styles.diffContext,
-};
+// Reads the style proxies at render time; a module-scope lookup table would
+// materialize them before the persisted theme loads (docs/unistyles.md).
+function diffLineStyle(kind: TrioDiffLineKind) {
+  switch (kind) {
+    case "file":
+      return styles.diffFile;
+    case "hunk":
+      return styles.diffHunk;
+    case "add":
+      return styles.diffAdd;
+    case "remove":
+      return styles.diffRemove;
+    case "context":
+      return styles.diffContext;
+  }
+}

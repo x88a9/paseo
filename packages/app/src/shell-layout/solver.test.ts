@@ -406,6 +406,47 @@ describe("solveShellLayout", () => {
     expect(withoutUsage.leading.footerOverflowActions).toEqual(["schedules", "archived", "help"]);
   });
 
+  it("solves the footer with Trio without displacing actions or adding a caret", () => {
+    const viewport = makeViewport({ width: 1280, height: 800 });
+    // Touch at the default width with the Usage item on: six actions fill the six slots.
+    const touchDefault = (leadingTrioShown: boolean) =>
+      solveShellLayout(
+        viewport,
+        makeIntent({ touchPrimaryPointer: true, leadingUsageItemShown: true, leadingTrioShown }),
+      ).leading;
+    const fullLine = ["add-project", "hosts", "schedules", "archived", "help", "settings"];
+    expect(touchDefault(false).footerInlineActions).toEqual(fullLine);
+    expect(touchDefault(true).footerInlineActions).toEqual(fullLine);
+    expect(touchDefault(true).footerOverflowActions).toEqual([]);
+
+    const pointerDefault = solveShellLayout(
+      viewport,
+      makeIntent({ leadingUsageItemShown: true, leadingTrioShown: true }),
+    ).leading;
+    expect(pointerDefault.footerInlineActions).toEqual([
+      "add-project",
+      "hosts",
+      "schedules",
+      "archived",
+      "trio",
+      "help",
+      "settings",
+    ]);
+
+    const narrowTouch = solveShellLayout(
+      makeViewport({ width: 600, height: 800 }),
+      makeIntent({ leadingPreferredWidth: 200, touchPrimaryPointer: true, leadingTrioShown: true }),
+    ).leading;
+    expect(narrowTouch.footerInlineActions).toEqual(["add-project", "hosts", "settings"]);
+    expect(narrowTouch.footerOverflowActions).toEqual([
+      "usage",
+      "schedules",
+      "archived",
+      "trio",
+      "help",
+    ]);
+  });
+
   it("solves chromeCorners, sidebarToggleOwner, and trailing tabRailWidth with window controls", () => {
     const macDocked = solveShellLayout(
       makeViewport({

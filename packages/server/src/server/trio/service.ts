@@ -25,6 +25,7 @@ import { isFailedTest, requestTrioAudit } from "./audit.js";
 import { runTrioDoctor, type TrioDoctorProviders } from "./doctor.js";
 import { requireTrioConfig, resolveTrioConfig, type TrioConfigResolution } from "./config.js";
 import {
+  canonicalWorktreePath,
   findWorktreeForBranch,
   localBranchExists,
   readWorktreeDiff,
@@ -664,8 +665,9 @@ export class TrioService {
     baseRef: string,
   ): Promise<TrioWorktree> {
     const repoRoot = run.repoRoot ?? run.cwd;
-    const existing = await findWorktreeForBranch(repoRoot, branch);
-    if (existing && (await isDirectory(existing))) {
+    const listed = await findWorktreeForBranch(repoRoot, branch);
+    if (listed && (await isDirectory(listed))) {
+      const existing = await canonicalWorktreePath(listed);
       await this.log(run, "info", `Reusing the existing worktree at ${existing}`);
       return {
         worktreePath: existing,
@@ -693,7 +695,7 @@ export class TrioService {
       throw new TrioSetupError(`Could not create the worktree: ${errorMessage(error)}`);
     }
     return {
-      worktreePath: created.worktree.worktreePath,
+      worktreePath: await canonicalWorktreePath(created.worktree.worktreePath),
       workspaceId: created.workspace.workspaceId,
       repoRoot: created.repoRoot,
       branch: created.worktree.branchName ?? branch,

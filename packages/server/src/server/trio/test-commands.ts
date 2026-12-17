@@ -79,7 +79,8 @@ export function runTrioTestCommand(params: {
         command: params.command,
         exitCode: timedOut || typeof code !== "number" ? null : code,
         timedOut,
-        outputTail: output.toString(),
+        // Windows shells end lines with CRLF; the auditor prompt and the app read one form.
+        outputTail: output.toString().replace(/\r\n/g, "\n"),
         durationMs: Date.now() - startedAt,
       });
     });

@@ -129,3 +129,68 @@ describe("sidebar footer actions", () => {
     expect(sidebarFooterActions({ usageItemShown: false })).toEqual(SIDEBAR_FOOTER_ACTIONS);
   });
 });
+
+describe("sidebar footer Trio action", () => {
+  function withTrio(rowWidth: number, controlSize: number, usageItemShown = false) {
+    const input = {
+      rowWidth,
+      controlSize,
+      rowPadding: ROW_PADDING,
+      actions: sidebarFooterActions({ usageItemShown }),
+    };
+    return {
+      without: resolveSidebarFooterLayout(input),
+      with: resolveSidebarFooterLayout({ ...input, trioShown: true }),
+    };
+  }
+
+  it("takes a free slot after Archived, before Help and Settings", () => {
+    const { with: trioLayout } = withTrio(DEFAULT_SIDEBAR_WIDTH, POINTER);
+    expect(trioLayout).toEqual({
+      inline: [
+        "add-project",
+        "usage",
+        "hosts",
+        "schedules",
+        "archived",
+        "trio",
+        "help",
+        "settings",
+      ],
+      overflow: [],
+    });
+  });
+
+  it("joins an existing overflow menu without moving any other action", () => {
+    const { without, with: trioLayout } = withTrio(MIN_SIDEBAR_WIDTH, TOUCH);
+    expect(trioLayout.inline).toEqual(without.inline);
+    expect(trioLayout.overflow).toEqual(["usage", "schedules", "archived", "trio", "help"]);
+  });
+
+  // The touch default: Usage item on, six actions in six slots. Upstream keeps Help inline.
+  it("stays off a line that is exactly full instead of adding a caret", () => {
+    const { without, with: trioLayout } = withTrio(DEFAULT_SIDEBAR_WIDTH - 1, TOUCH, true);
+    expect(without).toEqual({
+      inline: ["add-project", "hosts", "schedules", "archived", "help", "settings"],
+      overflow: [],
+    });
+    expect(trioLayout).toEqual(without);
+    const exact = 7 * TOUCH + 2 * ROW_PADDING;
+    expect(withTrio(exact, TOUCH).with).toEqual(withTrio(exact, TOUCH).without);
+  });
+
+  it("never changes which other actions are inline or overflowed, at any width", () => {
+    for (const controlSize of [TOUCH, POINTER]) {
+      for (const usageItemShown of [false, true]) {
+        for (let rowWidth = 0; rowWidth <= 600; rowWidth += 1) {
+          const { without, with: trioLayout } = withTrio(rowWidth, controlSize, usageItemShown);
+          expect(trioLayout.inline.filter((action) => action !== "trio")).toEqual(without.inline);
+          expect(trioLayout.overflow.filter((action) => action !== "trio")).toEqual(
+            without.overflow,
+          );
+          expect(trioLayout.overflow.length > 0).toBe(without.overflow.length > 0);
+        }
+      }
+    }
+  });
+});

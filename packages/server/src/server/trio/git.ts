@@ -1,6 +1,6 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { runGitCommand } from "../../utils/run-git-command.js";
 
 export async function resolveRepoRoot(cwd: string): Promise<string | null> {
@@ -53,6 +53,20 @@ export async function readWorktreeDiff(
     return { diff: result.stdout, truncated: result.truncated };
   } finally {
     await rm(indexDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * One spelling of a worktree path, whichever source it came from. The worktree service and
+ * `git worktree list` can name the same directory differently (on Windows an 8.3 short name with
+ * backslashes against the long name with forward slashes). The promise `realpath` is the native
+ * one, which expands short names and uses the platform separator.
+ */
+export async function canonicalWorktreePath(worktreePath: string): Promise<string> {
+  try {
+    return await realpath(worktreePath);
+  } catch {
+    return resolve(worktreePath);
   }
 }
 

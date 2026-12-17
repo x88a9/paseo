@@ -22,13 +22,18 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
 });
 
+// Windows keeps a directory busy for a moment after the daemon's child processes exit.
+function removeDir(dir: string): Promise<void> {
+  return rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
+
 function git(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
 
 function createRepo(): string {
   const repo = realpathSync(mkdtempSync(path.join(os.tmpdir(), "paseo-trio-repo-")));
-  cleanups.push(() => rm(repo, { recursive: true, force: true }));
+  cleanups.push(() => removeDir(repo));
   git(repo, ["init", "-b", "main"]);
   git(repo, ["config", "user.email", "trio@example.com"]);
   git(repo, ["config", "user.name", "Trio Test"]);
@@ -276,7 +281,7 @@ async function waitFor<T>(
 
 async function createPaseoHomeRoot(): Promise<string> {
   const paseoHomeRoot = realpathSync(mkdtempSync(path.join(os.tmpdir(), "paseo-trio-home-")));
-  cleanups.push(() => rm(paseoHomeRoot, { recursive: true, force: true }));
+  cleanups.push(() => removeDir(paseoHomeRoot));
   return paseoHomeRoot;
 }
 
@@ -380,11 +385,13 @@ test("a restart during setup reuses the worktree the interrupted setup created",
 
 test("a phase that exceeds its deadline leaves the run waiting for the user", async () => {
   const repo = createRepo();
+  // The deadline bounds setup too, so it stays well above setup time on a slow runner; the
+  // instructor's turn takes far longer than it.
   writeFileSync(
     path.join(repo, "paseo.json"),
-    JSON.stringify({ trio: { phaseTimeoutMinutes: 0.02 } }),
+    JSON.stringify({ trio: { phaseTimeoutMinutes: 0.25 } }),
   );
-  const { client } = await startDaemon({ delayMs: 10_000 });
+  const { client } = await startDaemon({ delayMs: 120_000 });
 
   const started = await client.trioStartRun({
     cwd: repo,
@@ -403,7 +410,7 @@ test("a phase that exceeds its deadline leaves the run waiting for the user", as
     status: "needs_user",
     needsUserReason: "phase_timeout",
     phase: "instructing",
-    error: "The instructing phase exceeded 0.02 minutes",
+    error: "The instructing phase exceeded 0.25 minutes",
     finishedAt: expect.any(String),
   });
   expect(run.plan).toBeUndefined();
