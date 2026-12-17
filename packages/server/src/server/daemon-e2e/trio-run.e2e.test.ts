@@ -456,7 +456,7 @@ test("an auditor that never answers valid JSON leaves the run waiting for the us
   expect(await timelineTexts(client, run.agentIds.auditor!, "user_message")).toHaveLength(3);
 }, 60_000);
 
-test("test command results are recorded per round and shown to the auditor", async () => {
+test("a failed test command is shown to the auditor and blocks its PASS", async () => {
   const repo = createRepo();
   const { client } = await startDaemon();
 
@@ -465,6 +465,7 @@ test("test command results are recorded per round and shown to the auditor", asy
     task: "Write the fake output file [fake:pass]",
     roles: FAKE_ROLES,
     testCommands: ["cat trio-fake-output.txt", "echo broken-test-output; exit 3"],
+    maxRounds: 2,
   });
   const run = await waitForRun(client, started.run.id, isSettled);
 
@@ -492,9 +493,28 @@ test("test command results are recorded per round and shown to the auditor", asy
   const auditorPrompts = await timelineTexts(client, run.agentIds.auditor!, "user_message");
   expect(auditorPrompts[0]).toContain("`echo broken-test-output; exit 3` — exit code 3 (FAILED)");
   expect(auditorPrompts[0]).toContain("broken-test-output");
-  expect(await logMessages(client, run.id)).toContain(
-    "Test command exited with 3: echo broken-test-output; exit 3",
-  );
+  const logs = await logMessages(client, run.id);
+  expect(logs).toContain("Test command exited with 3: echo broken-test-output; exit 3");
+  expect(logs).toContain("Auditor answered PASS while a test command failed; counted as FAIL");
+
+  // The fake auditor answers PASS every round, but the failing test keeps the run from passing.
+  expect({
+    status: run.status,
+    needsUserReason: run.needsUserReason,
+    verdicts: run.rounds.map((round) => round.audit?.verdict),
+    defects: run.rounds[0]?.audit?.defects,
+  }).toEqual({
+    status: "needs_user",
+    needsUserReason: "max_rounds",
+    verdicts: ["FAIL", "FAIL"],
+    defects: [
+      {
+        severity: "blocker",
+        description: "Test command failed: echo broken-test-output; exit 3 (exit 3)",
+      },
+    ],
+  });
+  expect(auditorPrompts[0]).toContain("A failed or timed-out test command blocks PASS");
 }, 60_000);
 
 test("resuming a run that needs the user sends the feedback to the same coder in a new round", async () => {

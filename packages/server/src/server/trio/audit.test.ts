@@ -81,4 +81,63 @@ describe("trio audit parsing", () => {
       downgraded: false,
     });
   });
+
+  test("a PASS while a test command failed counts as FAIL with a blocker per failed test", async () => {
+    const { caller } = scriptedCaller([
+      JSON.stringify({
+        verdict: "PASS",
+        summary: "Looks fine",
+        defects: [{ severity: "minor", description: "Typo" }],
+      }),
+    ]);
+    const testResult = (command: string, exitCode: number | null, timedOut: boolean) => ({
+      command,
+      exitCode,
+      timedOut,
+      outputTail: "",
+      durationMs: 10,
+    });
+    expect(
+      await requestTrioAudit({
+        caller,
+        prompt: "audit",
+        tests: [
+          testResult("npm run lint", 0, false),
+          testResult("npm test", 1, false),
+          testResult("npm run e2e", null, true),
+        ],
+      }),
+    ).toEqual({
+      kind: "audit",
+      audit: {
+        verdict: "FAIL",
+        summary: "Looks fine",
+        defects: [
+          { severity: "minor", description: "Typo" },
+          { severity: "blocker", description: "Test command failed: npm test (exit 1)" },
+          { severity: "blocker", description: "Test command failed: npm run e2e (timeout)" },
+        ],
+      },
+      downgraded: true,
+    });
+  });
+
+  test("a PASS with only passing tests stays a pass", async () => {
+    const { caller } = scriptedCaller([
+      JSON.stringify({ verdict: "PASS", summary: "All good", defects: [] }),
+    ]);
+    expect(
+      await requestTrioAudit({
+        caller,
+        prompt: "audit",
+        tests: [
+          { command: "npm test", exitCode: 0, timedOut: false, outputTail: "", durationMs: 5 },
+        ],
+      }),
+    ).toEqual({
+      kind: "audit",
+      audit: { verdict: "PASS", summary: "All good", defects: [] },
+      downgraded: false,
+    });
+  });
 });

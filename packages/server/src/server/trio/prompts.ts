@@ -130,6 +130,7 @@ export function buildAuditorPrompt(params: {
     "Review the coder's change against the task, the plan and its acceptance criteria.",
     "Do NOT edit any files. Judge only; the coder fixes what you report.",
     "Answer PASS only when every acceptance criterion is met and the tests pass.",
+    "A failed or timed-out test command blocks PASS: Paseo counts such a round as FAIL.",
     "Report every problem as a defect with severity blocker, major or minor.",
     "",
     "# Instructor plan and acceptance criteria",

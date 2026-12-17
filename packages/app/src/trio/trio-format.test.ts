@@ -9,12 +9,14 @@ import {
   mergeTrioLogs,
   parsePositiveInteger,
   parseTrioTestCommands,
+  resolveTrioHostGate,
   sortTrioDefects,
   sortTrioRuns,
   splitTrioDiff,
   trioListPollInterval,
   trioProjectName,
   trioRunActions,
+  trioRunErrorTone,
   trioRunPollInterval,
 } from "./trio-format";
 
@@ -158,5 +160,31 @@ describe("diff helpers", () => {
     expect(splitTrioDiff("")).toEqual({ lines: [], hiddenLines: 0 });
     expect(splitTrioDiff("a\nb\n")).toEqual({ lines: ["a", "b"], hiddenLines: 0 });
     expect(splitTrioDiff("a\nb\nc\nd", 2)).toEqual({ lines: ["a", "b"], hiddenLines: 2 });
+  });
+});
+
+describe("resolveTrioHostGate", () => {
+  it("is ready as soon as one host supports Trio", () => {
+    expect(resolveTrioHostGate([null, false, true], false)).toBe("ready");
+  });
+
+  it("reports an unsupported host once one is connected, even while others are offline", () => {
+    expect(resolveTrioHostGate([null, false], false)).toBe("unsupported");
+  });
+
+  it("waits for offline hosts only during the grace period", () => {
+    expect(resolveTrioHostGate([null, null], false)).toBe("checking");
+    expect(resolveTrioHostGate([null, null], true)).toBe("offline");
+  });
+
+  it("is offline without any saved host", () => {
+    expect(resolveTrioHostGate([], false)).toBe("offline");
+  });
+});
+
+describe("trioRunErrorTone", () => {
+  it("shows the error of a run that needs the user as a notice", () => {
+    expect(trioRunErrorTone("needs_user")).toBe("notice");
+    expect(trioRunErrorTone("failed")).toBe("error");
   });
 });

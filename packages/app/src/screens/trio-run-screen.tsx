@@ -11,6 +11,7 @@ import type {
   TrioRunRecord,
 } from "@getpaseo/protocol/trio/rpc-schemas";
 import { BackHeader } from "@/components/headers/back-header";
+import { TrioHostNotice } from "@/components/trio/trio-host-notice";
 import { Button } from "@/components/ui/button";
 import { Field, FormTextInput } from "@/components/ui/form-field";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -35,11 +36,18 @@ import {
   splitTrioDiff,
   trioDefectVariant,
   trioRunActions,
+  trioRunErrorTone,
   trioStatusVariant,
   type TrioDiffLineKind,
 } from "@/trio/trio-format";
 import { buildTrioRoute } from "@/trio/trio-routes";
-import { useTrioDiff, useTrioLogs, useTrioMutations, useTrioRun } from "@/trio/use-trio";
+import {
+  useTrioDiff,
+  useTrioHostGate,
+  useTrioLogs,
+  useTrioMutations,
+  useTrioRun,
+} from "@/trio/use-trio";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { toErrorMessage } from "@/utils/error-messages";
 
@@ -77,6 +85,26 @@ export function TrioRunScreen({
 }
 
 function TrioRunContent({ serverId, runId }: { serverId: string; runId: string }): ReactElement {
+  const gate = useTrioHostGate(serverId);
+  if (gate === "ready") return <TrioRunDetail serverId={serverId} runId={runId} />;
+  if (gate === "checking") {
+    return (
+      <View style={styles.centered}>
+        <LoadingSpinner size="large" color={styles.spinner.color} />
+      </View>
+    );
+  }
+  return (
+    <TrioHostNotice
+      reason={gate}
+      title={
+        gate === "offline" ? "This run's host is not connected" : "This host does not run Trio"
+      }
+    />
+  );
+}
+
+function TrioRunDetail({ serverId, runId }: { serverId: string; runId: string }): ReactElement {
   const isCompact = useIsCompactFormFactor();
   const runQuery = useTrioRun(serverId, runId);
   const run = runQuery.data;
@@ -160,7 +188,11 @@ function TrioRunHeader({ serverId, run }: { serverId: string; run: TrioRunRecord
         </Text>
       ) : null}
       {run.error ? (
-        <Text style={styles.errorText} selectable testID="trio-run-error">
+        <Text
+          style={trioRunErrorTone(run.status) === "notice" ? styles.noticeText : styles.errorText}
+          selectable
+          testID="trio-run-error"
+        >
           {run.error}
         </Text>
       ) : null}
@@ -667,6 +699,10 @@ const styles = StyleSheet.create((theme) => ({
   },
   warningText: {
     color: theme.colors.statusWarning,
+    fontSize: theme.fontSize.sm,
+  },
+  noticeText: {
+    color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
   },
   errorText: {

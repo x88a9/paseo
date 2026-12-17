@@ -8,6 +8,7 @@ import { StyleSheet } from "react-native-unistyles";
 import type { TrioRunRecord } from "@getpaseo/protocol/trio/rpc-schemas";
 import { MenuHeader } from "@/components/headers/menu-header";
 import { HostFilter } from "@/components/hosts/host-filter";
+import { TrioHostNotice } from "@/components/trio/trio-host-notice";
 import { TrioRunFormSheet } from "@/components/trio/trio-run-form-sheet";
 import { TrioRunsList } from "@/components/trio/trio-runs-list";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { useLastWorkspaceSelection } from "@/stores/navigation-active-workspace-
 import { useSessionStore } from "@/stores/session-store";
 import { selectWorkspace } from "@/stores/session-store-hooks/selectors";
 import type { TrioFormSnapshot } from "@/trio/trio-form-model";
+import type { TrioHostGate } from "@/trio/trio-format";
 import { buildTrioRunRoute } from "@/trio/trio-routes";
 import { useTrioHosts, useTrioRuns } from "@/trio/use-trio";
 import { toErrorMessage } from "@/utils/error-messages";
@@ -41,7 +43,7 @@ export function TrioScreen(): ReactElement {
 }
 
 function TrioScreenContent(): ReactElement {
-  const { trioHosts, pending } = useTrioHosts();
+  const { trioHosts, gate } = useTrioHosts();
   const lastWorkspace = useLastWorkspaceSelection();
   const [chosenHost, setChosenHost] = useState<string | null>(null);
   const selectedServerId = useMemo(() => {
@@ -97,7 +99,7 @@ function TrioScreenContent(): ReactElement {
     <View style={styles.container}>
       <MenuHeader title="Trio" rightContent={headerActions} />
       <TrioScreenBody
-        pending={pending}
+        gate={gate}
         hosts={trioHosts}
         selectedServerId={selectedServerId}
         onSelectHost={setChosenHost}
@@ -118,13 +120,13 @@ function TrioScreenContent(): ReactElement {
 }
 
 function TrioScreenBody({
-  pending,
+  gate,
   hosts,
   selectedServerId,
   onSelectHost,
   onCreate,
 }: {
-  pending: boolean;
+  gate: TrioHostGate;
   hosts: ReturnType<typeof useTrioHosts>["trioHosts"];
   selectedServerId: string | null;
   onSelectHost: (serverId: string) => void;
@@ -144,22 +146,14 @@ function TrioScreenBody({
   );
 
   if (!selectedServerId) {
-    if (pending) {
+    if (gate === "checking") {
       return (
         <View style={styles.centered}>
           <LoadingSpinner size="large" color={styles.spinner.color} />
         </View>
       );
     }
-    return (
-      <View style={styles.centered} testID="trio-unsupported">
-        <TrioIcon size={styles.emptyIcon.width} color={styles.emptyIcon.color} />
-        <Text style={styles.emptyTitle}>No connected host runs Trio</Text>
-        <Text style={styles.emptyDescription}>
-          Update the host to a Paseo daemon with Trio mode, then reconnect.
-        </Text>
-      </View>
-    );
+    return <TrioHostNotice reason={gate === "offline" ? "offline" : "unsupported"} />;
   }
 
   let content: ReactElement;

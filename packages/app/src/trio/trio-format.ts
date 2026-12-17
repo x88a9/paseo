@@ -158,6 +158,35 @@ export function trioRunActions(status: TrioRunStatus): { canCancel: boolean; can
   };
 }
 
+/**
+ * How long a Trio screen waits for offline hosts to report their features before it stops
+ * showing a spinner and explains why Trio is unavailable.
+ */
+export const TRIO_HOST_GRACE_MS = 5_000;
+
+/**
+ * checking: no host has answered yet and the grace period is still running.
+ * ready: a host supports Trio. unsupported: a connected host lacks Trio.
+ * offline: no host is connected.
+ */
+export type TrioHostGate = "checking" | "ready" | "unsupported" | "offline";
+
+/** Resolves the Trio gate from each host's `features.trio` (null while the host is offline). */
+export function resolveTrioHostGate(
+  availability: readonly (boolean | null)[],
+  graceElapsed: boolean,
+): TrioHostGate {
+  if (availability.some((value) => value === true)) return "ready";
+  if (availability.some((value) => value === false)) return "unsupported";
+  if (availability.length > 0 && !graceElapsed) return "checking";
+  return "offline";
+}
+
+/** A run that stopped for the user explains why in its error; only a failed run shows it as an error. */
+export function trioRunErrorTone(status: TrioRunStatus): "notice" | "error" {
+  return status === "needs_user" ? "notice" : "error";
+}
+
 /** Parses the test commands textarea: one command per line, blank lines dropped. */
 export function parseTrioTestCommands(raw: string): string[] {
   return raw

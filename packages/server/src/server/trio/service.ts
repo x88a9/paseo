@@ -21,7 +21,7 @@ import { expandUserPath } from "../path-utils.js";
 import type { CreatePaseoWorktreeInput } from "../paseo-worktree-service.js";
 import type { CreatePaseoWorktreeWorkflowResult } from "../worktree-session.js";
 import { TRIO_ROLE_LABEL, TRIO_ROUND_LABEL, TRIO_RUN_LABEL } from "./agent-labels.js";
-import { requestTrioAudit } from "./audit.js";
+import { isFailedTest, requestTrioAudit } from "./audit.js";
 import { runTrioDoctor, type TrioDoctorProviders } from "./doctor.js";
 import { requireTrioConfig, resolveTrioConfig, type TrioConfigResolution } from "./config.js";
 import {
@@ -778,6 +778,7 @@ export class TrioService {
     const outcome = await this.withPhaseDeadline(run, signal, async (phaseSignal) => {
       const agent = await this.ensureRoleAgent(run, "auditor");
       return requestTrioAudit({
+        tests,
         caller: (prompt) =>
           this.runTurn({ agentId: agent.agentId, role: "auditor", prompt, signal: phaseSignal }),
         prompt: buildAuditorPrompt({
@@ -807,7 +808,10 @@ export class TrioService {
 
     const { audit } = outcome;
     if (outcome.downgraded) {
-      await this.log(run, "warn", "Auditor answered PASS with a blocker defect; counted as FAIL");
+      const cause = tests.some(isFailedTest)
+        ? "while a test command failed"
+        : "with a blocker defect";
+      await this.log(run, "warn", `Auditor answered PASS ${cause}; counted as FAIL`);
     }
     const defectCount = `${audit.defects.length} defect${audit.defects.length === 1 ? "" : "s"}`;
     if (audit.verdict === "PASS") {

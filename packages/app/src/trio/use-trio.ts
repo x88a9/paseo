@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type {
@@ -7,13 +7,16 @@ import type {
   TrioRunSummary,
 } from "@getpaseo/protocol/trio/rpc-schemas";
 import { useFetchQuery } from "@/data/query";
-import { useHostFeatureAvailabilityMap } from "@/runtime/host-features";
+import { useHostFeatureAvailability, useHostFeatureAvailabilityMap } from "@/runtime/host-features";
 import { useHostRuntimeClient, useHostRuntimeIsConnected, useHosts } from "@/runtime/host-runtime";
 import type { HostProfile } from "@/types/host-connection";
 import { useSessionStore } from "@/stores/session-store";
 import {
   TRIO_ACTIVE_POLL_MS,
+  TRIO_HOST_GRACE_MS,
   mergeTrioLogs,
+  resolveTrioHostGate,
+  type TrioHostGate,
   sortTrioRuns,
   type TrioLogsData,
   trioListPollInterval,
@@ -38,25 +41,52 @@ function trioLogsQueryKey(serverId: string, runId: string) {
 export interface TrioHostsState {
   /** Hosts whose daemon advertises `features.trio`. */
   trioHosts: HostProfile[];
-  /** True while some host has not reported its features yet. */
-  pending: boolean;
+  /** Why Trio is or is not available across the saved hosts. */
+  gate: TrioHostGate;
+}
+
+function useTrioHostAvailability(): {
+  hosts: HostProfile[];
+  availability: ReadonlyMap<string, boolean | null>;
+} {
+  const hosts = useHosts();
+  const serverIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
+  const availability = useHostFeatureAvailabilityMap(serverIds, "trio");
+  return { hosts, availability };
+}
+
+/** False until TRIO_HOST_GRACE_MS after mount; offline hosts get that long to report. */
+export function useTrioHostGraceElapsed(): boolean {
+  const [elapsed, setElapsed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setElapsed(true), TRIO_HOST_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return elapsed;
 }
 
 /** Which hosts can run Trio. Gate once on `server_info.features.trio`; no fallback. */
 export function useTrioHosts(): TrioHostsState {
-  const hosts = useHosts();
-  const serverIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
-  const availability = useHostFeatureAvailabilityMap(serverIds, "trio");
+  const { hosts, availability } = useTrioHostAvailability();
+  const graceElapsed = useTrioHostGraceElapsed();
   return useMemo(() => {
     const trioHosts = hosts.filter((host) => availability.get(host.serverId) === true);
-    const pending = hosts.some((host) => availability.get(host.serverId) === null);
-    return { trioHosts, pending };
-  }, [availability, hosts]);
+    const values = hosts.map((host) => availability.get(host.serverId) ?? null);
+    return { trioHosts, gate: resolveTrioHostGate(values, graceElapsed) };
+  }, [availability, graceElapsed, hosts]);
+}
+
+/** The Trio gate for one host, for screens that address a host directly. */
+export function useTrioHostGate(serverId: string): TrioHostGate {
+  const availability = useHostFeatureAvailability(serverId, "trio");
+  const graceElapsed = useTrioHostGraceElapsed();
+  return resolveTrioHostGate([availability], graceElapsed);
 }
 
 /** The sidebar shows Trio only when a connected host supports it. */
 export function useTrioAvailable(): boolean {
-  return useTrioHosts().trioHosts.length > 0;
+  const { hosts, availability } = useTrioHostAvailability();
+  return hosts.some((host) => availability.get(host.serverId) === true);
 }
 
 function useTrioClient(serverId: string): DaemonClient | null {
