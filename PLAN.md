@@ -74,4 +74,13 @@ Stand `4ac5243`, Node 22.23, npm 10.9:
 
 ## Fortschritt
 
-_wird nach jedem PASS ergänzt_
+| Paket          | Runden | Ergebnis                                                                                                                                                                           | Commit    |
+| -------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 1 Daemon       | 2      | PASS. Runde 1 FAIL: `resumeOnStartup` des Daemons schickte Trio-Agents „Resume working.“ und brach den Lauf ab; Trio-Agents sind jetzt von der Neustart-Wiederaufnahme ausgenommen | `21206eb` |
+| 2 CLI + Doctor | 2      | PASS. Runde 1 FAIL: `trio doctor` prüfte ohne `--cwd` das aktuelle Verzeichnis; Hinweise nennen jetzt `PASEO_CLI_NAME` (`paseo-trio`)                                              | `6bd7b84` |
+| 3 GUI          | 1      | PASS, im Browser bedient (Desktop 1440×900, Handy 390×844)                                                                                                                         | `faa9ebd` |
+| 5 VS Code      | 1      | PASS, `.vsix` gebaut, Smoke gegen Fake-Daemon; nicht in echtem VS Code getestet                                                                                                    | `ccee993` |
+| 6 Polish       | 1      | PASS. Ein fehlgeschlagener Testbefehl blockiert PASS; GUI-Hoststatus                                                                                                               | `d3e35f7` |
+| 4 Installation | –      | Runde 1 FAIL: Desktop-Builds hätten die Identität der offiziellen App (App-ID, `~/.paseo`, Port 6767); macOS-Runner zu alt                                                         | offen     |
+
+Zusätzliche Annahme aus den Audits: Ein Testbefehl mit Exit-Code ≠ 0 oder Timeout macht eine Runde immer FAIL, auch wenn der Auditor PASS meldet.
