@@ -34,6 +34,9 @@ import {
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { useOpenSidebarUsage, useUsageInSidebar } from "@/usage";
 import { buildSchedulesRoute } from "@/utils/host-routes";
+import { TrioIcon } from "@/components/trio/trio-sidebar-row";
+import { buildTrioRoute } from "@/trio/trio-routes";
+import { useTrioAvailable } from "@/trio/use-trio";
 
 /** What the More sheet's rows do. The sidebar owns these. */
 export interface PhoneMoreActions {
@@ -51,6 +54,7 @@ const archivedLeading = <DensityIcon icon={Archive} size="sm" color="foregroundM
 const schedulesLeading = (
   <DensityIcon icon={builtinSidebarNavIcon("schedules")} size="sm" color="foregroundMuted" />
 );
+const trioLeading = <DensityIcon icon={TrioIcon} size="sm" color="foregroundMuted" />;
 const usageLeading = (
   <DensityIcon icon={builtinSidebarNavIcon("usage")} size="sm" color="foregroundMuted" />
 );
@@ -92,6 +96,11 @@ export function PhoneMoreSheet({
   const openSchedules = useCallback(() => {
     closeSidebar();
     router.push(buildSchedulesRoute());
+  }, [closeSidebar]);
+  const showTrio = useTrioAvailable();
+  const openTrio = useCallback(() => {
+    closeSidebar();
+    router.push(buildTrioRoute());
   }, [closeSidebar]);
   const beforePluginNavigate = useCallback(() => {
     setOpen(false);
@@ -151,6 +160,11 @@ export function PhoneMoreSheet({
         >
           {t(builtinSidebarNavLabelKey("schedules"))}
         </DropdownMenuItem>
+        {showTrio ? (
+          <DropdownMenuItem testID="sidebar-trio" leading={trioLeading} onSelect={openTrio}>
+            Trio
+          </DropdownMenuItem>
+        ) : null}
         {pluginItems.length > 0 ? (
           <>
             <DropdownMenuSeparator />

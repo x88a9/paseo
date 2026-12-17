@@ -30,6 +30,8 @@ export const PROTECTED_ROOT_SCREENS = [
   "open-project",
   "sessions",
   "schedules",
+  "trio/index",
+  "trio/[serverId]/[runId]",
 ] as const;
 
 export const UNPROTECTED_ROOT_SCREENS = [

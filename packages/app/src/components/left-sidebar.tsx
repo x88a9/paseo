@@ -77,6 +77,8 @@ import {
 import { RetainedPanelActivity } from "@/components/retained-panel";
 import { useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
+import { TrioSidebarRow } from "@/components/trio/trio-sidebar-row";
+import { useTrioAvailable } from "@/trio/use-trio";
 import {
   builtinSidebarNavIcon,
   builtinSidebarNavLabelKey,
@@ -383,7 +385,8 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
     ],
   );
 
-  const hasDesktopNavRows = useVisibleSidebarNavItems().length > 0;
+  const hasTrioNavRow = useTrioAvailable();
+  const hasDesktopNavRows = useVisibleSidebarNavItems().length > 0 || hasTrioNavRow;
   let desktopTopScrimHeight = 0;
   if (!isCompactLayout) {
     desktopTopScrimHeight = hasDesktopNavRows ? SPACING[2] : SPACING[4];
@@ -501,10 +504,19 @@ type SidebarWorkspaceListProps = React.ComponentProps<typeof SidebarWorkspaceLis
 
 function DesktopSidebarNavRows({ onBeforeNavigate }: { onBeforeNavigate: () => void }) {
   const hasNavRows = useVisibleSidebarNavItems().length > 0;
-  if (!hasNavRows) return null;
+  const showTrio = useTrioAvailable();
+  const trioRow = useMemo(
+    () => (showTrio ? <TrioSidebarRow onBeforeNavigate={onBeforeNavigate} /> : null),
+    [onBeforeNavigate, showTrio],
+  );
+  if (!hasNavRows && !showTrio) return null;
   return (
     <SidebarNavScroll>
-      <SidebarNavRows style={styles.sidebarHeaderGroup} onBeforeNavigate={onBeforeNavigate} />
+      <SidebarNavRows
+        style={styles.sidebarHeaderGroup}
+        onBeforeNavigate={onBeforeNavigate}
+        leading={trioRow}
+      />
     </SidebarNavScroll>
   );
 }

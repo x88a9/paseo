@@ -165,6 +165,7 @@ import {
   parseHostWorkspaceRouteFromPathname,
   parseServerIdFromPathname,
 } from "@/utils/host-routes";
+import { isTrioPathname } from "@/trio/trio-routes";
 import { NotificationOpenRouter } from "@/notification-open/react";
 import { ensureOsNotificationPermission } from "@/utils/os-notifications";
 
@@ -886,6 +887,7 @@ function AppShell() {
     storeReady &&
     (pathname === "/new" ||
       pathname === "/schedules" ||
+      isTrioPathname(pathname) ||
       isCompactSettingsRoute ||
       routeHasKnownHost);
   return (

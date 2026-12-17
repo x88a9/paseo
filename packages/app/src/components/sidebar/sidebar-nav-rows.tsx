@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, type ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import { canCreateWorktreeForProjectKind } from "@/projects/host-projects";
@@ -17,6 +17,8 @@ interface SidebarNavRowProps {
 interface SidebarNavRowsProps extends SidebarNavRowProps {
   /** Style for the group wrapper, which the sidebar owns. */
   style?: StyleProp<ViewStyle>;
+  /** A built-in row drawn before the plugin items, such as Trio. */
+  leading?: ReactNode;
 }
 
 /** The top-level plugin items the user keeps visible, in display order. */
@@ -30,14 +32,15 @@ export function useVisibleSidebarNavItems() {
  * `sidebarNavItems` preference. Renders nothing — not even the group wrapper —
  * when no plugin items are visible.
  */
-export function SidebarNavRows({ style, onBeforeNavigate }: SidebarNavRowsProps) {
+export function SidebarNavRows({ style, onBeforeNavigate, leading }: SidebarNavRowsProps) {
   const visibleItems = useVisibleSidebarNavItems();
   const groupRef = useRef<View | null>(null);
 
-  if (visibleItems.length === 0) return null;
+  if (visibleItems.length === 0 && !leading) return null;
 
   return (
     <View ref={groupRef} collapsable={false} style={style}>
+      {leading}
       {visibleItems.map((item) => (
         <PluginSidebarItem
           key={item.key}
