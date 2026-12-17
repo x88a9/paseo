@@ -1639,6 +1639,12 @@ async function assemblePaseoDaemon({
     agentManager,
     agentStorage,
     createAgent,
+    doctorProviders: {
+      listProviders: (providers) =>
+        providerSnapshotManager.listProviders(providers.length > 0 ? { providers } : {}),
+      getAvailability: (provider) => agentManager.getProviderAvailability(provider),
+      getDiagnostic: (provider) => providerSnapshotManager.getProviderDiagnostic(provider),
+    },
     // No first-agent context: the trio branch keeps its name instead of being auto-renamed.
     createWorktreeWorkspace: async (input) => {
       const result = await createPaseoWorktreeForTools(input);

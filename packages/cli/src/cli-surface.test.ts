@@ -166,3 +166,31 @@ it("preserves omitted and explicit false workspace background intent", async () 
   expect((await readOptions(["--background"])).background).toBe(true);
   expect((await readOptions(["--no-background"])).background).toBe(false);
 });
+
+it("offers the trio commands with provider, wait and follow options", async () => {
+  const trio = (await createCli()).commands.find((command) => command.name() === "trio");
+  expect(trio?.commands.map((command) => command.name()).toSorted()).toEqual([
+    "cancel",
+    "diff",
+    "doctor",
+    "logs",
+    "resume",
+    "run",
+    "status",
+  ]);
+  const help = trio?.commands.find((command) => command.name() === "run")?.helpInformation();
+  for (const flag of [
+    "--cwd <dir>",
+    "--instructor <provider[/model]>",
+    "--coder <provider[/model]>",
+    "--auditor <provider[/model]>",
+    "--max-rounds <n>",
+    "--test <command>",
+    "--base <ref>",
+    "--wait",
+    "--follow",
+    "--json",
+  ]) {
+    expect(help).toContain(flag);
+  }
+});

@@ -61,6 +61,7 @@ export class TrioSession {
       case "trio.run.cancel.request":
       case "trio.run.resume.request":
       case "trio.config.get.request":
+      case "trio.doctor.request":
         return this.handle(msg);
       default:
         return undefined;
@@ -136,6 +137,10 @@ export class TrioSession {
           extraRounds: request.extraRounds,
         });
         return { type: "trio.run.resume.response", payload: { requestId, run } };
+      }
+      case "trio.doctor.request": {
+        const result = await service.runDoctor(request.cwd);
+        return { type: "trio.doctor.response", payload: { requestId, ...result } };
       }
       case "trio.config.get.request": {
         const resolution = await service.getEffectiveConfig(request.cwd);

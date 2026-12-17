@@ -22,6 +22,7 @@ import type { CreatePaseoWorktreeInput } from "../paseo-worktree-service.js";
 import type { CreatePaseoWorktreeWorkflowResult } from "../worktree-session.js";
 import { TRIO_ROLE_LABEL, TRIO_ROUND_LABEL, TRIO_RUN_LABEL } from "./agent-labels.js";
 import { requestTrioAudit } from "./audit.js";
+import { runTrioDoctor, type TrioDoctorProviders } from "./doctor.js";
 import { requireTrioConfig, resolveTrioConfig, type TrioConfigResolution } from "./config.js";
 import {
   findWorktreeForBranch,
@@ -76,6 +77,8 @@ export interface TrioServiceOptions {
   agentStorage: AgentStorage;
   createAgent: BoundCreateAgentCommand;
   createWorktreeWorkspace: (input: TrioWorktreeInput) => Promise<CreatePaseoWorktreeWorkflowResult>;
+  /** Provider inspection for `trio.doctor`. Without it the doctor RPC reports it is unavailable. */
+  doctorProviders?: TrioDoctorProviders;
   now?: () => Date;
 }
 
@@ -264,6 +267,7 @@ export class TrioService {
   private readonly agentStorage: AgentStorage;
   private readonly createAgent: BoundCreateAgentCommand;
   private readonly createWorktreeWorkspace: TrioServiceOptions["createWorktreeWorkspace"];
+  private readonly doctorProviders: TrioDoctorProviders | undefined;
   private readonly now: () => Date;
   private readonly active = new Map<string, ActiveRun>();
   private readonly pendingRecovery: string[] = [];
@@ -278,7 +282,19 @@ export class TrioService {
     this.agentStorage = options.agentStorage;
     this.createAgent = options.createAgent;
     this.createWorktreeWorkspace = options.createWorktreeWorkspace;
+    this.doctorProviders = options.doctorProviders;
     this.now = options.now ?? (() => new Date());
+  }
+
+  async runDoctor(cwd?: string) {
+    if (!this.doctorProviders) {
+      throw new Error("Provider inspection is not available on this daemon");
+    }
+    return runTrioDoctor({
+      paseoHome: this.paseoHome,
+      ...(cwd ? { cwd: resolve(expandUserPath(cwd)) } : {}),
+      providers: this.doctorProviders,
+    });
   }
 
   /** Finds runs a previous daemon left running. `start()` resumes them. */

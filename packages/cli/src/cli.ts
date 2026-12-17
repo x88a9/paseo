@@ -251,6 +251,12 @@ const COMMAND_MANIFEST: readonly CommandManifestEntry[] = [
     load: async () => (await import("./commands/schedule/index.js")).createScheduleCommand(),
   },
   {
+    name: "trio",
+    args: [],
+    description: "Run instructor, coder and auditor agents in a loop until the audit passes",
+    load: async () => (await import("./commands/trio/index.js")).createTrioCommand(),
+  },
+  {
     name: "heartbeat",
     args: [],
     description: "Manage this agent's heartbeats",

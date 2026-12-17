@@ -1178,6 +1178,7 @@ export type TrioRunOptions = TrioRequestOptions<"trio.run.get.request">;
 export type TrioGetLogsOptions = TrioRequestOptions<"trio.run.logs.request">;
 export type TrioResumeRunOptions = TrioRequestOptions<"trio.run.resume.request">;
 export type TrioGetConfigOptions = TrioRequestOptions<"trio.config.get.request">;
+export type TrioDoctorOptions = TrioRequestOptions<"trio.doctor.request">;
 export type TrioStartRunPayload = TrioResponsePayload<"trio.run.start.response">;
 export type TrioListRunsPayload = TrioResponsePayload<"trio.run.list.response">;
 export type TrioGetRunPayload = TrioResponsePayload<"trio.run.get.response">;
@@ -1186,6 +1187,7 @@ export type TrioGetDiffPayload = TrioResponsePayload<"trio.run.diff.response">;
 export type TrioCancelRunPayload = TrioResponsePayload<"trio.run.cancel.response">;
 export type TrioResumeRunPayload = TrioResponsePayload<"trio.run.resume.response">;
 export type TrioGetConfigPayload = TrioResponsePayload<"trio.config.get.response">;
+export type TrioDoctorPayload = TrioResponsePayload<"trio.doctor.response">;
 export type WorkspaceLabelListPayload = Extract<
   SessionOutboundMessage,
   { type: "workspace.label.list.response" }
@@ -8631,6 +8633,14 @@ export class DaemonClientCore {
     return this.sendNamespacedCorrelatedSessionRequest<"trio.config.get.response">({
       requestId,
       message: { type: "trio.config.get.request", ...params },
+    });
+  }
+
+  trioDoctor(options: TrioDoctorOptions = {}): Promise<TrioDoctorPayload> {
+    const { requestId, ...params } = options;
+    return this.sendNamespacedCorrelatedSessionRequest<"trio.doctor.response">({
+      requestId,
+      message: { type: "trio.doctor.request", ...params },
     });
   }
 

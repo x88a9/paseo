@@ -223,6 +223,33 @@ export const TrioConfigGetRequestSchema = z.object({
   cwd: z.string().optional(),
 });
 
+export const TrioDoctorRequestSchema = z.object({
+  type: z.literal("trio.doctor.request"),
+  requestId: z.string(),
+  cwd: z.string().optional(),
+});
+
+export const TrioDoctorCheckSchema = z.object({
+  /** Stable machine id such as `provider.coder.auth`. */
+  id: z.string(),
+  label: z.string(),
+  status: z.enum(["ok", "warn", "fail"]),
+  detail: z.string(),
+  /** A concrete next step. Present on `warn` and `fail`. */
+  fix: z.string().optional(),
+});
+export type TrioDoctorCheck = z.infer<typeof TrioDoctorCheckSchema>;
+
+export const TrioDoctorResponseSchema = z.object({
+  type: z.literal("trio.doctor.response"),
+  payload: z.object({
+    requestId: z.string(),
+    checks: z.array(TrioDoctorCheckSchema),
+    /** False when any check failed. Warnings do not fail the run. */
+    ok: z.boolean(),
+  }),
+});
+
 export const TrioRunStartResponseSchema = z.object({
   type: z.literal("trio.run.start.response"),
   payload: z.object({
