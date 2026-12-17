@@ -68,7 +68,9 @@ export class TrioRunStore {
     if (!isValidTrioRunId(id)) {
       throw new InvalidTrioRunIdError(id);
     }
-    const filePath = resolve(this.dir, `${id}${suffix}`);
+    // `this.dir` is already absolute. `resolve` with a template literal would make the daemon
+    // trace (@vercel/nft, scripts/trace-daemon.mjs) glob the whole repo as assets.
+    const filePath = join(this.dir, `${id}${suffix}`);
     if (
       !isPathInsideRoot(this.dir, filePath) ||
       dirname(filePath) !== this.dir ||

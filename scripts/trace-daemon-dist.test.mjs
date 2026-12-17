@@ -17,14 +17,20 @@ const sherpaModule =
 const sherpaEnvModule =
   "packages/server/dist/server/server/speech/providers/local/sherpa/sherpa-runtime-env.js";
 
-// Mirrors nix/package.nix's installPhase: copy every traced path into $out.
-async function installTracedDaemon(outRoot) {
-  const { stdout } = await promisify(execFile)(
+let tracedFilesPromise;
+
+function traceDaemonFiles() {
+  tracedFilesPromise ??= promisify(execFile)(
     process.execPath,
     [path.join(repoRoot, "scripts/trace-daemon.mjs")],
     { cwd: repoRoot, maxBuffer: 64 * 1024 * 1024 },
-  );
-  for (const file of stdout.split("\n").filter(Boolean)) {
+  ).then(({ stdout }) => stdout.split("\n").filter(Boolean));
+  return tracedFilesPromise;
+}
+
+// Mirrors nix/package.nix's installPhase: copy every traced path into $out.
+async function installTracedDaemon(outRoot) {
+  for (const file of await traceDaemonFiles()) {
     await cp(path.join(repoRoot, file), path.join(outRoot, file), {
       recursive: true,
       verbatimSymlinks: true,
@@ -69,4 +75,21 @@ test("traced daemon closure ships runtime dependencies and OpenCode bridge plugi
   } finally {
     await rm(outRoot, { recursive: true, force: true });
   }
+});
+
+// A `path.resolve(dir, `${a}${b}`)` in daemon code makes @vercel/nft glob the whole repo as
+// assets. The closure then drags in dev-only packages such as sharp's musl binaries, which
+// break the Nix build's auto-patchelf step.
+test("traced daemon closure does not glob the repository", async () => {
+  const strayPrefixes = [
+    "node_modules/@img/",
+    "node_modules/sharp/",
+    "node_modules/miniflare/",
+    ".agents/",
+    ".claude/",
+  ];
+  const stray = (await traceDaemonFiles()).filter((file) =>
+    strayPrefixes.some((prefix) => file.startsWith(prefix)),
+  );
+  assert.deepEqual(stray, []);
 });
