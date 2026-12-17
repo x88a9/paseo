@@ -10,6 +10,11 @@ import {
 } from "../support/helpers/usage-sidebar-item";
 import { gotoAppShell } from "../support/helpers/app";
 import { openPhoneMoreSheet, phoneMoreRow } from "../support/helpers/phone-sidebar";
+import { openCommandCenter } from "../support/helpers/command-center";
+import {
+  footerLineFrames,
+  recordFooterLineFrames,
+} from "../support/helpers/sidebar-footer-overflow";
 import {
   LEGACY_PLUGIN_ID,
   SHOWCASE_PLUGIN_ID,
@@ -112,6 +117,35 @@ test("Usage is offered once: as the Usage item, or while it is off as the footer
   await expect(phoneMoreRow(page, "Usage")).toHaveCount(0);
   await expect(page.locator('[data-testid="sidebar-usage"]:visible')).toHaveCount(1);
   await footerScreenshot(page, "more-compact-with-usage-item");
+});
+
+// Six touch-sized actions fill the default-width line while the Usage item is on.
+test.describe("Sidebar footer on a touch screen at the default width", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+
+  test("a host that offers Trio leaves the full icon line as it was from the first frame", async ({
+    page,
+  }) => {
+    await recordFooterLineFrames(page);
+    await gotoAppShell(page);
+
+    // Search lists Trio only once the host has reported it; the full line has no room for it.
+    const panel = await openCommandCenter(page);
+    await panel.getByTestId("command-center-input").fill("Trio");
+    await panel.getByRole("button", { name: /^Trio/ }).first().click();
+    await expect(page).toHaveURL(/\/trio/);
+
+    expect(await footerLineFrames(page)).toEqual([
+      [
+        "sidebar-add-project",
+        "sidebar-hosts-trigger",
+        "sidebar-schedules",
+        "sidebar-archived",
+        "sidebar-help",
+        "sidebar-settings",
+      ],
+    ]);
+  });
 });
 
 test.describe("Sidebar items in Appearance settings", () => {

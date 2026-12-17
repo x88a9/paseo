@@ -28,6 +28,7 @@ import { useOpenSidebarUsage } from "@/usage";
 import { SidebarFooterMenuTrigger } from "./sidebar-footer-menu-trigger";
 import { SidebarHelpMenuItems } from "./sidebar-help-menu";
 import { builtinSidebarNavIcon } from "@/sidebar-nav";
+import { TRIO_LABEL, TrioIcon } from "@/components/trio/trio-sidebar-row";
 
 const mutedIconMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const ThemedFolderPlus = withUnistyles(FolderPlus);
@@ -35,6 +36,7 @@ const ThemedUsageIcon = withUnistyles(builtinSidebarNavIcon("usage"));
 const ThemedServer = withUnistyles(Server);
 const ThemedSchedulesIcon = withUnistyles(builtinSidebarNavIcon("schedules"));
 const ThemedArchive = withUnistyles(Archive);
+const ThemedTrioIcon = withUnistyles(TrioIcon);
 const ThemedCircleHelp = withUnistyles(CircleHelp);
 const ThemedSettings = withUnistyles(Settings);
 const ThemedPlus = withUnistyles(Plus);
@@ -43,6 +45,7 @@ const usageLeading = <ThemedUsageIcon size={ICON_SIZE.sm} uniProps={mutedIconMap
 const hostsLeading = <ThemedServer size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
 const schedulesLeading = <ThemedSchedulesIcon size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
 const archivedLeading = <ThemedArchive size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
+const trioLeading = <ThemedTrioIcon size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
 const helpLeading = <ThemedCircleHelp size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
 const settingsLeading = <ThemedSettings size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
 const addHostLeading = <ThemedPlus size={ICON_SIZE.sm} uniProps={mutedIconMapping} />;
@@ -64,6 +67,7 @@ export interface SidebarFooterOverflowMenuProps {
   onAddProject: () => void;
   onArchived: () => void;
   onSchedules: () => void;
+  onTrio: () => void;
   onSettings: () => void;
   onAddHost: () => void;
   onManageHosts: () => void;
@@ -81,6 +85,7 @@ export function SidebarFooterOverflowMenu({
   onAddProject,
   onArchived,
   onSchedules,
+  onTrio,
   onSettings,
   onAddHost,
   onManageHosts,
@@ -178,6 +183,17 @@ export function SidebarFooterOverflowMenu({
             onSelect={onArchived}
           >
             {labels.archived}
+          </DropdownMenuItem>
+        );
+      case "trio":
+        return (
+          <DropdownMenuItem
+            key={action}
+            testID="sidebar-trio"
+            leading={trioLeading}
+            onSelect={onTrio}
+          >
+            {TRIO_LABEL}
           </DropdownMenuItem>
         );
       case "help":

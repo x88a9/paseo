@@ -75,10 +75,10 @@ function pruneSharpLibvips(nodeModules, platform, arch) {
   }
 }
 
-function pruneNativeModules(appOutDir, platform, arch) {
+function pruneNativeModules(appOutDir, platform, arch, bundleName = EXECUTABLE_NAME) {
   const resourcesDir =
     platform === "darwin"
-      ? path.join(appOutDir, `${EXECUTABLE_NAME}.app`, "Contents", "Resources")
+      ? path.join(appOutDir, `${bundleName}.app`, "Contents", "Resources")
       : path.join(appOutDir, "resources");
 
   const nodeModules = path.join(resourcesDir, "app.asar.unpacked", "node_modules");
@@ -115,10 +115,16 @@ exports.default = async function afterPack(context) {
   const platform = context.electronPlatformName;
   const arch = ARCH_MAP[context.arch] || process.arch;
 
-  pruneNativeModules(context.appOutDir, platform, arch);
+  // Flavored builds (see src/flavor.ts) rename the product and the Linux executable.
+  pruneNativeModules(
+    context.appOutDir,
+    platform,
+    arch,
+    context.packager?.appInfo?.productFilename ?? EXECUTABLE_NAME,
+  );
 
   if (platform === "linux") {
-    installLinuxLauncher(context.appOutDir);
+    installLinuxLauncher(context.appOutDir, context.packager?.executableName ?? EXECUTABLE_NAME);
   }
 
   if (platform === "linux" || platform === "win32") {

@@ -66,6 +66,7 @@ import type pino from "pino";
 import type { ProjectRegistry, WorkspaceRegistry } from "./workspace-registry.js";
 import type { ProjectUpdate } from "./workspace-reconciliation-service.js";
 import type { ScheduleService } from "./schedule/service.js";
+import type { TrioService } from "./trio/service.js";
 import type { CheckoutDiffManager, CheckoutDiffMetrics } from "./checkout-diff-manager.js";
 import {
   toWireDaemonConfig,
@@ -801,6 +802,7 @@ export class VoiceAssistantWebSocketServer {
   private readonly workspaceBaseBranch: WorkspaceBaseBranchService;
   private readonly workspaceLabelService: WorkspaceLabelService | null;
   private readonly scheduleService: ScheduleService;
+  private readonly trioService: TrioService | undefined;
   private readonly checkoutDiffManager: CheckoutDiffManager;
   private readonly github: ForgeService;
   private readonly workspaceGitService: WorkspaceGitService;
@@ -944,8 +946,10 @@ export class VoiceAssistantWebSocketServer {
     private readonly mcpServer?: PaseoMcpServer,
     private readonly createWorkspaceArchive?: WorkspaceArchiveFactory,
     projectIconStore?: ProjectIconStore,
+    trioService?: TrioService,
   ) {
     this.logger = logger.child({ module: "websocket-server" });
+    this.trioService = trioService;
     this.workspaceFileObserver = wsConfig.workspaceFileObserver;
     this.projectConfigStore = wsConfig.projectConfigStore;
     this.workspaceSetupRuntime = workspaceSetupRuntime;
@@ -2162,6 +2166,7 @@ export class VoiceAssistantWebSocketServer {
       workspaceLabelService: this.workspaceLabelService ?? undefined,
       directorySync: this.directorySync,
       scheduleService: this.scheduleService,
+      ...(this.trioService ? { trioService: this.trioService } : {}),
       checkoutDiffManager: this.checkoutDiffManager,
       github: this.github,
       workspaceGitService: this.workspaceGitService,
@@ -2645,6 +2650,8 @@ export class VoiceAssistantWebSocketServer {
         directorySync: true,
         // COMPAT(workspaceLabels): added in v0.5.0, remove after 2027-08-14.
         ...(this.workspaceLabelService ? { workspaceLabels: true } : {}),
+        // COMPAT(trio): added in v0.21.5 (fork), remove gate after 2027-12-17.
+        ...(this.trioService ? { trio: true } : {}),
         // COMPAT(discoveryQuery): added in v0.20.x, remove gate after 2027-06-06.
         discoveryQuery: true,
         terminalCollection: true,

@@ -15,6 +15,7 @@ import PanelLeft from "lucide-react-native/icons/panel-left";
 import Plus from "lucide-react-native/icons/plus";
 import Settings from "lucide-react-native/icons/settings";
 import { withUnistyles } from "react-native-unistyles";
+import { TRIO_LABEL, TrioIcon } from "@/components/trio/trio-sidebar-row";
 import { useThemeOptions } from "@/appearance/theme-options";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
@@ -28,6 +29,8 @@ import { usePanelStore } from "@/stores/panel-store";
 import { useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
 import { openWorkspaceSwitcherSticky } from "@/workspace-switcher";
+import { buildTrioRoute } from "@/trio/trio-routes";
+import { useTrioAvailable } from "@/trio/use-trio";
 import { clearCommandCenterFocusRestoreElement } from "@/utils/command-center-focus-restore";
 import { copyToClipboard } from "@/utils/copy-to-clipboard";
 import {
@@ -85,6 +88,14 @@ function SchedulesIcon({ size }: CommandCenterIconProps) {
   return <ThemedCalendarClock size={size} strokeWidth={2.2} />;
 }
 
+const ThemedTrioIcon = withUnistyles(TrioIcon, (theme) => ({
+  color: theme.colors.foregroundMuted,
+}));
+
+function TrioCommandIcon({ size }: CommandCenterIconProps) {
+  return <ThemedTrioIcon size={size} strokeWidth={2.2} />;
+}
+
 function KeyboardIcon({ size }: CommandCenterIconProps) {
   return <ThemedKeyboard size={size} strokeWidth={2.2} />;
 }
@@ -120,6 +131,7 @@ export function CommandCenterRootActions() {
   const toast = useToast();
   const browserHostLabel = getDesktopHost()?.browserHostLabel;
   const shortcutsAvailable = useHardwareKeyboardPresent();
+  const trioAvailable = useTrioAvailable();
   const openAddProject = useOpenAddProject();
   const { open: openImportSession, sheet: importSessionSheet } = useImportSession();
   const settingsRoute = useMemo<Href>(() => buildSettingsRoute(), []);
@@ -298,6 +310,27 @@ export function CommandCenterRootActions() {
       },
     ];
 
+    // The sidebar footer offers Trio only where its icon line has room; search always finds it.
+    if (trioAvailable) {
+      availableActions.push({
+        id: "trio",
+        group: "actions",
+        groupRank: 0,
+        rank: 5.5,
+        keywords: ["trio", "instructor", "coder", "auditor", "run"],
+        visibility: "query",
+        run: () => {
+          clearCommandCenterFocusRestoreElement();
+          router.push(buildTrioRoute());
+        },
+        presentation: {
+          kind: "action",
+          title: TRIO_LABEL,
+          sectionTitle: t("shell.commandCenter.actions"),
+          icon: TrioCommandIcon,
+        },
+      });
+    }
     if (browserHostLabel) {
       availableActions.push({
         id: "copy-browser-host-name",
@@ -398,6 +431,7 @@ export function CommandCenterRootActions() {
     t,
     themeOptions,
     toast,
+    trioAvailable,
     toggleAgentList,
   ]);
 

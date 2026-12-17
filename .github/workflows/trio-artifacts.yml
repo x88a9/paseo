@@ -1,0 +1,182 @@
+name: Trio Artifacts
+
+# Unsigned desktop builds ("Paseo Trio", a separate experimental app) and the VS Code extension.
+# Installing from source with scripts/install-trio.sh stays the main path;
+# these artifacts are a convenience. No secrets, no signing, no publishing.
+
+on:
+  push:
+    branches: ["claude/nifty-heisenberg-lbb6u8"]
+  workflow_dispatch:
+
+concurrency:
+  group: trio-artifacts-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+  # Never look for a signing identity; the builds below are unsigned on purpose.
+  CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+jobs:
+  desktop:
+    name: desktop-${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            runner: ubuntu-24.04
+            builder_args: "--linux --x64"
+            builder_overrides: "{}"
+            node_heap_mb: 4096
+          - name: macos-arm64
+            runner: macos-latest
+            builder_args: "--mac --arm64"
+            # identity null skips code signing; notarize false skips Apple notarization.
+            builder_overrides: '{"mac":{"identity":null,"notarize":false}}'
+            node_heap_mb: 4096
+          - name: windows-x64
+            runner: windows-latest
+            builder_args: "--win --x64"
+            builder_overrides: "{}"
+            node_heap_mb: 4096
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        shell: bash
+        run: node scripts/npm-retry.mjs ci
+
+      # The rpm target needs the rpm tool (the official packaging workflow installs it too).
+      - name: Install rpm tooling
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      # The Trio desktop app is a separate product: own app id, name, package names and update
+      # behaviour, so installing it never replaces or updates an official Paseo. It also needs
+      # its own data directory and port; packages/desktop/src/flavor.ts reads `paseoFlavor`.
+      # The config is standalone, not `extends`: electron-builder unions arrays through `extends`
+      # and rejects `null` for `protocols`, so the official `protocols` (the paseo:// handler) and
+      # `publish` (the official update feed) are removed from a copy of electron-builder.yml.
+      # Relative paths in it resolve against packages/desktop, the build's working directory.
+      - name: Write Trio electron-builder config
+        shell: bash
+        env:
+          BUILDER_OVERRIDES: ${{ matrix.builder_overrides }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const YAML = require("yaml");
+            const base = YAML.parse(fs.readFileSync(path.join(process.env.GITHUB_WORKSPACE, "packages", "desktop", "electron-builder.yml"), "utf8"));
+            delete base.protocols;
+            // null, not absent: without a publish config electron-builder derives the official
+            // GitHub feed from package.json and embeds it as app-update.yml.
+            base.publish = null;
+            const identity = {
+              appId: "sh.paseo.trio.desktop",
+              productName: "Paseo Trio",
+              extraMetadata: { name: "paseo-trio-desktop", paseoFlavor: "trio" },
+              mac: { artifactName: "Paseo-Trio-${version}-${arch}.${ext}" },
+              linux: { executableName: "paseo-trio-desktop", artifactName: "Paseo-Trio-${version}-${arch}.${ext}" },
+              appImage: { artifactName: "Paseo-Trio-${arch}.${ext}" },
+              deb: { packageName: "paseo-trio-desktop" },
+              rpm: { packageName: "paseo-trio-desktop" },
+              win: { artifactName: "Paseo-Trio-Setup-${version}-${arch}.${ext}" },
+            };
+            const merge = (a, b) => {
+              const out = { ...a };
+              for (const [key, value] of Object.entries(b)) {
+                const plain = value && typeof value === "object" && !Array.isArray(value);
+                out[key] = plain && out[key] && typeof out[key] === "object" ? merge(out[key], value) : value;
+              }
+              return out;
+            };
+            const config = merge(merge(base, identity), JSON.parse(process.env.BUILDER_OVERRIDES));
+            if ("protocols" in config || config.publish !== null) throw new Error("protocols must be absent and publish null");
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, "trio-builder.json"), JSON.stringify(config, null, 2));
+          '
+
+      - name: Build unsigned desktop artifacts
+        shell: bash
+        env:
+          EP_GH_IGNORE_TIME: "true"
+          NODE_OPTIONS: --max-old-space-size=${{ matrix.node_heap_mb }}
+          BUILDER_ARGS: ${{ matrix.builder_args }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086
+          npm run build:desktop -- --publish never $BUILDER_ARGS --config "$RUNNER_TEMP/trio-builder.json"
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trio-desktop-${{ matrix.name }}
+          path: |
+            packages/desktop/release/*.dmg
+            packages/desktop/release/*.zip
+            packages/desktop/release/*.exe
+            packages/desktop/release/*.AppImage
+            packages/desktop/release/*.deb
+            packages/desktop/release/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  vsix:
+    name: vsix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # hashFiles is only available in step conditions, so the job always starts
+      # and skips its steps while packages/vscode does not exist.
+      - name: Detect VS Code extension package
+        id: detect
+        shell: bash
+        run: |
+          if [ -f packages/vscode/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "packages/vscode/package.json not found; skipping the .vsix build."
+          fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.detect.outputs.present == 'true'
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      # packages/vscode is standalone (not an npm workspace), so it has its own lockfile.
+      - name: Package .vsix
+        if: steps.detect.outputs.present == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd packages/vscode
+          npm ci
+          npm run package
+          ls -l *.vsix
+
+      - name: Upload .vsix
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trio-vscode-vsix
+          path: packages/vscode/*.vsix
+          if-no-files-found: error
+          retention-days: 14

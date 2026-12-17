@@ -247,6 +247,7 @@ const FOOTER_ICON_TEST_IDS = [
   "sidebar-hosts-trigger",
   "sidebar-schedules",
   "sidebar-archived",
+  "sidebar-trio",
   "sidebar-help",
   "sidebar-settings",
 ];
@@ -255,9 +256,9 @@ const FOOTER_ICON_TEST_IDS = [
 const FOOTER_GEOMETRY_TOLERANCE = 0.01;
 
 /**
- * One line of same-size icons: Add project, Usage and Hosts together on the left, Help and
- * Settings together at the end. The Usage icon is there only while the Usage item is off, since the
- * item is the way to Usage while it is on.
+ * One line of same-size icons: Add project through Archived, then Trio (the test daemon offers
+ * it), together on the left, Help and Settings together at the end. The Usage icon is there only
+ * while the Usage item is off, since the item is the way to Usage while it is on.
  */
 export async function expectFooterIconRow(
   page: Page,
@@ -266,15 +267,24 @@ export async function expectFooterIconRow(
   const testIDs = FOOTER_ICON_TEST_IDS.filter(
     (testID) => input.usageIcon || testID !== "sidebar-usage-icon",
   );
+  const icons = page.locator(
+    FOOTER_ICON_TEST_IDS.map((testID) => `[data-testid="${testID}"]:visible`).join(","),
+  );
+  // Trio joins the line once the host reports it, after the first paint.
+  await expect
+    .poll(() =>
+      icons.evaluateAll((elements) =>
+        elements.map((element) => element.getAttribute("data-testid")),
+      ),
+    )
+    .toEqual(testIDs);
   // Read one browser-frame snapshot: the compact drawer can translate between separate RPCs.
-  const boxes = await page
-    .locator(FOOTER_ICON_TEST_IDS.map((testID) => `[data-testid="${testID}"]:visible`).join(","))
-    .evaluateAll((elements) =>
-      elements.map((element) => {
-        const { x, y, width, height } = element.getBoundingClientRect();
-        return { testID: element.getAttribute("data-testid"), x, y, width, height };
-      }),
-    );
+  const boxes = await icons.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { testID: element.getAttribute("data-testid"), x, y, width, height };
+    }),
+  );
   expect(boxes.map((box) => box.testID)).toEqual(testIDs);
   const [first] = boxes;
   for (const box of boxes) {

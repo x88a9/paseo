@@ -26,7 +26,8 @@ import {
   openPhoneMoreSheet,
 } from "../support/helpers/phone-sidebar";
 
-// These lines hold all seven actions: the Usage icon is in the line while the Usage item is off.
+// These lines hold all eight actions: the Usage icon is in the line while the Usage item is off,
+// and the test daemon offers Trio.
 test.beforeEach(async ({ page }) => {
   await seedSidebarFooterPreferences(page, [{ key: "usage", visible: false }]);
 });
@@ -39,10 +40,11 @@ const ALL_INLINE = [
   "sidebar-hosts-trigger",
   "sidebar-schedules",
   "sidebar-archived",
+  "sidebar-trio",
   "sidebar-help",
   "sidebar-settings",
 ];
-// Seven 44pt buttons and the row's padding need 324pt; 200pt holds three and the caret.
+// Eight 44pt buttons and the row's padding need 368pt; 200pt holds three and the caret.
 const NARROW_TOUCH_LINE = [
   "sidebar-add-project",
   "sidebar-hosts-trigger",
@@ -68,6 +70,7 @@ test.describe("Sidebar footer on a touch screen", () => {
         "Usage",
         "Schedules",
         "Archived",
+        "Trio",
         "Help and support",
       ]);
       await chooseFooterOverflowAction(page, "Help and support");
@@ -96,8 +99,8 @@ test.describe("Sidebar footer on a touch screen", () => {
     });
   });
 
-  test("a wide-enough sidebar keeps all seven actions inline", async ({ page }) => {
-    await seedDockedSidebarWidth(page, 326);
+  test("a wide-enough sidebar keeps all eight actions inline", async ({ page }) => {
+    await seedDockedSidebarWidth(page, 370);
     await gotoAppShell(page);
     await expectFooterLine(page, { testIDs: ALL_INLINE, controlSize: TOUCH_CONTROL });
   });
@@ -115,6 +118,7 @@ test.describe("More sheet on a phone narrower than the footer line", () => {
       "Usage",
       "Archived",
       "Schedules",
+      "Trio",
       "Add project",
       "Help and support",
     ]);

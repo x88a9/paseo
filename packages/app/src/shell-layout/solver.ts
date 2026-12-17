@@ -387,6 +387,7 @@ function resolveLeadingFooter(input: {
   hasDivision: boolean;
   touchPrimaryPointer: boolean | undefined;
   usageItemShown: boolean;
+  trioShown: boolean;
 }) {
   const leadingBorderWidth = input.canDockSidebars && !input.hasDivision ? 1 : 0;
   const footerRowWidth = Math.max(
@@ -405,6 +406,7 @@ function resolveLeadingFooter(input: {
     controlSize: footerControlSize,
     rowPadding: FOOTER_ROW_PADDING,
     actions: sidebarFooterActions({ usageItemShown: input.usageItemShown }),
+    trioShown: input.trioShown,
   });
   return {
     footerRowWidth,
@@ -542,6 +544,7 @@ export function solveShellLayout(viewport: ViewportSnapshot, intent: ShellIntent
     hasDivision: division !== null,
     touchPrimaryPointer: intent.touchPrimaryPointer,
     usageItemShown: Boolean(intent.leadingUsageItemShown),
+    trioShown: Boolean(intent.leadingTrioShown),
   });
 
   const leadingState = resolveLeadingVisibility(leadingPlacement);

@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import { app } from "electron";
 import log from "electron-log/main";
+import { assertCliInstallAllowed, isFlavoredBuild } from "../../flavor.js";
 import { resolveCliInstallSourcePath } from "./path.js";
 import { getBundledCliShimPath, getCliTargetPath, getLocalBinDir } from "./paths.js";
 import { ensurePathInShellRc } from "./shell-rc.js";
@@ -45,6 +46,7 @@ function buildCmdTrampoline(shimPath: string): string {
 }
 
 export async function installCli(): Promise<InstallStatus> {
+  assertCliInstallAllowed();
   const targetPath = getCliTargetPath();
   const shimPath = getBundledCliShimPath();
 
@@ -72,6 +74,7 @@ export async function installCli(): Promise<InstallStatus> {
  * tools in ~/.local/bin rely on it.
  */
 export async function uninstallCli(): Promise<InstallStatus> {
+  assertCliInstallAllowed();
   const targetPath = getCliTargetPath();
   if (await isOwnInstall(targetPath)) {
     await fs.unlink(targetPath);
@@ -94,6 +97,8 @@ async function isOwnInstall(targetPath: string): Promise<boolean> {
 }
 
 export async function getCliInstallStatus(): Promise<InstallStatus> {
+  // A `paseo` on PATH belongs to another install, not to this flavored app.
+  if (isFlavoredBuild()) return { installed: false };
   const targetPath = getCliTargetPath();
   return { installed: await pathOrSymlinkExists(targetPath) };
 }

@@ -165,6 +165,8 @@ import {
   parseHostWorkspaceRouteFromPathname,
   parseServerIdFromPathname,
 } from "@/utils/host-routes";
+import { isTrioPathname } from "@/trio/trio-routes";
+import { useTrioAvailable } from "@/trio/use-trio";
 import { NotificationOpenRouter } from "@/notification-open/react";
 import { ensureOsNotificationPermission } from "@/utils/os-notifications";
 
@@ -415,6 +417,7 @@ function AppShellLayoutProvider({
   const explorerIntent = useActiveWorkspaceExplorerIntent({ enabled: isWorkspaceRoute });
   const hasTopLeftWindowControls = useHasWindowChromeObstruction("top-left");
   const { inSidebar: leadingUsageItemShown } = useUsageInSidebar();
+  const leadingTrioShown = useTrioAvailable();
   const hasMountedSidebar = useLatchedBoolean(chromeEnabled);
 
   const intent = useMemo<ShellIntent>(
@@ -431,6 +434,7 @@ function AppShellLayoutProvider({
       floatingHeaderEligible: isWorkspaceRoute,
       hasTopLeftWindowControls,
       leadingUsageItemShown,
+      leadingTrioShown,
       leadingMounted: hasMountedSidebar,
       consumesWideTopInset: isWeb,
     }),
@@ -445,6 +449,7 @@ function AppShellLayoutProvider({
       isWorkspaceFocusModeEnabled,
       isWorkspaceRoute,
       leadingPreferredWidth,
+      leadingTrioShown,
       leadingUsageItemShown,
       leadingWantedDocked,
       mobilePanelTarget,
@@ -886,6 +891,7 @@ function AppShell() {
     storeReady &&
     (pathname === "/new" ||
       pathname === "/schedules" ||
+      isTrioPathname(pathname) ||
       isCompactSettingsRoute ||
       routeHasKnownHost);
   return (

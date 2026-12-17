@@ -22,6 +22,15 @@ RESOURCES_DIR=$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)
 
 MACOS_DIR="${RESOURCES_DIR}/../MacOS"
 MACOS_HELPER_EXECUTABLE="${RESOURCES_DIR}/../Frameworks/Paseo Helper (Plugin).app/Contents/MacOS/Paseo Helper (Plugin)"
+# Flavored builds (src/flavor.ts) rename the product, and the helpers follow it.
+if [ ! -x "${MACOS_HELPER_EXECUTABLE}" ]; then
+  for candidate in "${RESOURCES_DIR}/../Frameworks/"*" Helper (Plugin).app/Contents/MacOS/"*" Helper (Plugin)"; do
+    if [ -x "${candidate}" ]; then
+      MACOS_HELPER_EXECUTABLE="${candidate}"
+      break
+    fi
+  done
+fi
 
 # macOS CLI invocations must enter Electron through the Plugin Helper: it runs
 # as an LSUIElement agent (avoiding main APPL Dock/UI lifecycle inheritance)
@@ -37,6 +46,10 @@ elif [ -x "${RESOURCES_DIR}/../Paseo.bin" ]; then
   APP_EXECUTABLE="${RESOURCES_DIR}/../Paseo.bin"
 elif [ -x "${RESOURCES_DIR}/../Paseo" ]; then
   APP_EXECUTABLE="${RESOURCES_DIR}/../Paseo"
+elif [ -x "${RESOURCES_DIR}/../paseo-trio-desktop.bin" ]; then
+  APP_EXECUTABLE="${RESOURCES_DIR}/../paseo-trio-desktop.bin"
+elif [ -x "${RESOURCES_DIR}/../paseo-trio-desktop" ]; then
+  APP_EXECUTABLE="${RESOURCES_DIR}/../paseo-trio-desktop"
 else
   echo "Bundled Paseo executable not found relative to ${RESOURCES_DIR}" >&2
   exit 1

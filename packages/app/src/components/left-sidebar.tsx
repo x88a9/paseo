@@ -77,6 +77,8 @@ import {
 import { RetainedPanelActivity } from "@/components/retained-panel";
 import { useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
+import { TRIO_LABEL, TrioIcon } from "@/components/trio/trio-sidebar-row";
+import { buildTrioRoute } from "@/trio/trio-routes";
 import {
   builtinSidebarNavIcon,
   builtinSidebarNavLabelKey,
@@ -820,10 +822,14 @@ export function SidebarFooter({
   const settingsKeys = useShortcutKeys("paseo/settings.toggle");
   const { footerInlineActions: inline, footerOverflowActions: overflow } = useLeadingRegionLayout();
   const isInline = (action: SidebarFooterAction) => inline.includes(action);
+  const handleTrio = useCallback(() => {
+    onBeforeNavigate?.();
+    router.push(buildTrioRoute());
+  }, [onBeforeNavigate]);
 
   // One line of icons: Add project, Usage (unless the Usage item above opens it), Hosts,
-  // Schedules, Archived, then Help and Settings at the end. Actions that don't fit move behind
-  // a caret before Settings.
+  // Schedules, Archived, Trio (while a host offers it), then Help and Settings at the end. Actions
+  // that don't fit move behind a caret before Settings.
   return (
     <UsageSidebarRoot>
       <View style={styles.footerContainer} testID="sidebar-footer">
@@ -863,6 +869,14 @@ export function SidebarFooter({
               icon={Archive}
             />
           ) : null}
+          {isInline("trio") ? (
+            <FooterIconButton
+              onPress={handleTrio}
+              testID="sidebar-trio"
+              label={TRIO_LABEL}
+              icon={TrioIcon}
+            />
+          ) : null}
           <View style={styles.footerSpacer} />
           {isInline("help") ? <SidebarHelpMenu /> : null}
           {overflow.length > 0 ? (
@@ -872,6 +886,7 @@ export function SidebarFooter({
               onAddProject={handleOpenProject}
               onArchived={handleArchived}
               onSchedules={handleSchedules}
+              onTrio={handleTrio}
               onSettings={handleSettings}
               onAddHost={handleAddHost}
               onManageHosts={handleManageHosts}

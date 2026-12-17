@@ -7,6 +7,7 @@ const FOOTER_LINE_TEST_IDS = [
   "sidebar-hosts-trigger",
   "sidebar-schedules",
   "sidebar-archived",
+  "sidebar-trio",
   "sidebar-help",
   "sidebar-footer-overflow",
   "sidebar-settings",
@@ -45,6 +46,32 @@ export async function watchFooterClipping(page: Page): Promise<void> {
     };
     requestAnimationFrame(sample);
   }, FOOTER_LINE_TEST_IDS);
+}
+
+/**
+ * From the first frame, record each distinct set of controls the icon line shows, in row order, so
+ * a late input that swaps an action for the caret shows up even if the final line looks right.
+ */
+export async function recordFooterLineFrames(page: Page): Promise<void> {
+  await page.addInitScript((testIDs) => {
+    const frames: string[][] = [];
+    Object.assign(window, { __footerLineFrames: frames });
+    const sample = () => {
+      for (const row of document.querySelectorAll('[data-testid="sidebar-footer-bottom-line"]')) {
+        if (row.getBoundingClientRect().width === 0) continue;
+        const shown = testIDs.filter((testID) => row.querySelector(`[data-testid="${testID}"]`));
+        if (frames.at(-1)?.join() !== shown.join()) frames.push(shown);
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  }, FOOTER_LINE_TEST_IDS);
+}
+
+export async function footerLineFrames(page: Page): Promise<string[][]> {
+  return page.evaluate(
+    () => (window as unknown as { __footerLineFrames: string[][] }).__footerLineFrames,
+  );
 }
 
 export async function expectFooterNeverClipped(page: Page): Promise<void> {
