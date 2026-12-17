@@ -253,6 +253,31 @@ if (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {
   Warn "'opencode' nicht gefunden. Installation: npm install -g opencode-ai, danach 'opencode auth login' und OpenRouter waehlen. Ohne OpenCode laufen nur Fake-Laeufe." "'opencode' not found. Install: npm install -g opencode-ai, then 'opencode auth login' and pick OpenRouter. Without it only fake runs work."
 }
 
+# LAN needs a daemon password: without one the daemon stays on 127.0.0.1, also in config.json,
+# so a later `paseo-trio daemon start` cannot expose it unauthenticated.
+$LanDowngraded = $false
+if ($Lan) {
+  $checkScript = Join-Path ([System.IO.Path]::GetTempPath()) ("paseo-trio-check-" + [guid]::NewGuid().ToString('N') + '.cjs')
+  @'
+const fs = require("node:fs");
+const path = require("node:path");
+try {
+  const c = JSON.parse(fs.readFileSync(path.join(process.argv[2], "config.json"), "utf8"));
+  process.exit(c.daemon && c.daemon.auth && c.daemon.auth.password ? 0 : 1);
+} catch {
+  process.exit(1);
+}
+'@ | Set-Content -Path $checkScript -Encoding ASCII
+  & $NodeBin $checkScript $TrioHome
+  $hasPassword = ($LASTEXITCODE -eq 0)
+  Remove-Item -Force $checkScript -ErrorAction SilentlyContinue
+  if (-not $hasPassword) {
+    $Lan = [switch]::new($false)
+    $LanDowngraded = $true
+    Warn "-Lan ohne Daemon-Passwort: Der Daemon bleibt auf 127.0.0.1. Erst Passwort setzen, dann den Installer mit -Lan erneut starten:`n    paseo-trio daemon set-password`n    powershell -ExecutionPolicy Bypass -File scripts\install-trio.ps1 -Lan" "-Lan without a daemon password: the daemon stays on 127.0.0.1. Set a password first, then re-run the installer with -Lan:`n    paseo-trio daemon set-password`n    powershell -ExecutionPolicy Bypass -File scripts\install-trio.ps1 -Lan"
+  }
+}
+
 $BindAddress = if ($Lan) { '0.0.0.0' } else { '127.0.0.1' }
 $OwnDaemon = Test-DaemonRunning
 if (-not $OwnDaemon -and -not (Test-PortFree $BindAddress)) {
@@ -356,25 +381,6 @@ fs.renameSync(tmp, file);
     exit 0
   }
 
-  if ($Lan) {
-    $checkScript = Join-Path $Tmp 'check-password.cjs'
-    @'
-const fs = require("node:fs");
-const path = require("node:path");
-try {
-  const c = JSON.parse(fs.readFileSync(path.join(process.argv[2], "config.json"), "utf8"));
-  process.exit(c.daemon && c.daemon.auth && c.daemon.auth.password ? 0 : 1);
-} catch {
-  process.exit(1);
-}
-'@ | Set-Content -Path $checkScript -Encoding ASCII
-    & $NodeBin $checkScript $TrioHome
-    if ($LASTEXITCODE -ne 0) {
-      Warn "-Lan ohne Passwort: Der Daemon wird NICHT gestartet. Erst Passwort setzen, dann starten:`n    paseo-trio daemon set-password`n    paseo-trio daemon start" "-Lan without a password: the daemon is NOT started. Set a password first, then start:`n    paseo-trio daemon set-password`n    paseo-trio daemon start"
-      exit 0
-    }
-  }
-
   Step 'Daemon starten' 'Starting the daemon'
   if ((Invoke-Paseo @('daemon', 'start', '--timeout', '120')) -ne 0) {
     Fail "Daemon-Start fehlgeschlagen. Log: $TrioHome\daemon.log" "Daemon failed to start. Log: $TrioHome\daemon.log"
@@ -398,6 +404,9 @@ if (-not $SkipWebUi) {
 }
 if ($Lan) {
   Say "Vom Handy im selben Netz: http://<IP-dieses-Rechners>:$Port/ (Passwort noetig)." "From your phone on the same network: http://<this-machine-IP>:$Port/ (password required)."
+}
+if ($LanDowngraded) {
+  Say 'Hinweis: -Lan wurde ohne Passwort NICHT angewendet (nur 127.0.0.1).' 'Note: -Lan was NOT applied without a password (127.0.0.1 only).'
 }
 Say 'Naechste Schritte (neues Terminal oeffnen):' 'Next steps (open a new terminal):'
 Write-Host '  paseo-trio trio doctor'

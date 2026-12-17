@@ -29,14 +29,14 @@ Danach läuft die Web-GUI auf **http://127.0.0.1:6777/**, links **Trio** (Handy:
 ## 3. Erster Test mit Wegwerf-Repo (Fake, kostet nichts)
 
 ```bash
-mkdir /tmp/trio-test && cd /tmp/trio-test && git init -q
+mkdir -p /tmp/trio-test && cd /tmp/trio-test && git init -q
 git -c user.name=trio -c user.email=trio@example.invalid commit -q --allow-empty -m init
 paseo-trio trio run "hallo.txt anlegen [fake:fail-once]" --cwd /tmp/trio-test \
   --instructor trio-fake --coder trio-fake --auditor trio-fake --wait --follow
 ```
 
 ```powershell
-mkdir $env:TEMP\trio-test; cd $env:TEMP\trio-test; git init -q
+mkdir -Force $env:TEMP\trio-test; cd $env:TEMP\trio-test; git init -q
 git -c user.name=trio -c user.email=trio@example.invalid commit -q --allow-empty -m init
 paseo-trio trio run "hallo.txt anlegen [fake:fail-once]" --cwd $PWD --instructor trio-fake --coder trio-fake --auditor trio-fake --wait --follow
 ```
@@ -61,7 +61,7 @@ Konfiguration global in `~/.paseo-trio/trio/config.json`, pro Projekt unter dem 
 
 ## 5. Handy verbinden
 
-1. Mit `--lan` / `-Lan` installieren, dann `paseo-trio daemon set-password` und `paseo-trio daemon start` (ohne Passwort startet ein LAN-Daemon nicht).
+1. Erst `paseo-trio daemon set-password`, dann den Installer mit `--lan` / `-Lan` erneut starten (ohne Passwort bleibt der Daemon auf 127.0.0.1).
 2. Handy im selben WLAN oder Tailscale: `http://<IP-des-Rechners>:6777/`, Passwort, More, Trio.
 3. Offizielle App: `paseo-trio daemon pair` zeigt QR/Link; Trio-Agents erscheinen dort als normale Agents (Trio-Seite nur in der Web-GUI).
 
@@ -72,5 +72,7 @@ Konfiguration global in `~/.paseo-trio/trio/config.json`, pro Projekt unter dem 
 - Doctor meldet Login fehlt: `claude` bzw. `opencode auth login`, Doctor erneut. Log: `~/.paseo-trio/daemon.log`.
 - Lauf hängt oder Daemon neu gestartet: `paseo-trio trio status`; Läufe setzen nach dem Neustart fort.
 - macOS blockt die Desktop-App (unsigniert): Systemeinstellungen, Datenschutz & Sicherheit, "Dennoch öffnen" (englisch "Open Anyway"), oder `xattr -cr "/Applications/Paseo Trio.app"`.
+
+Nach einem Neustart des Rechners: `paseo-trio daemon start`.
 
 Update: `git pull && scripts/install-trio.sh`. Entfernen: `scripts/install-trio.sh --uninstall [--purge]` (Windows: `-Uninstall [-Purge]`). `--purge` löscht nur Ordner mit der Markierung `.paseo-trio-home`; in deinen Projekten danach `git worktree prune`.

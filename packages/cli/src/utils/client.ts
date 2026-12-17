@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { daemonStartCommand } from "./cli-name.js";
 import { hostname } from "node:os";
 import path from "node:path";
 import {
@@ -72,8 +73,7 @@ function describeConnectionRemedy(code: string, target: DaemonTarget, message: s
     return "The daemon requires a password. Set PASEO_PASSWORD and retry.";
   if (code === "AUTH_FAILED")
     return "The daemon rejected the password. Check PASEO_PASSWORD and retry.";
-  if (target.kind === "instance")
-    return `Start with: paseo daemon start --home ${JSON.stringify(target.home)}`;
+  if (target.kind === "instance") return `Start with: ${daemonStartCommand(target.home)}`;
   const tlsUrl =
     message === "Unexpected server response: 400" ? tlsUrlForBareHost(target.host.trim()) : null;
   if (tlsUrl)

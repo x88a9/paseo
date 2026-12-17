@@ -1,4 +1,5 @@
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { cliName } from "../../utils/cli-name.js";
 import type {
   TrioLogEntry,
   TrioRunRecord,
@@ -19,10 +20,7 @@ export interface TrioCommandOptions extends CommandOptions {
 
 export const TRIO_POLL_INTERVAL_MS = 1000;
 
-/** The command name hints print. The install wrapper sets PASEO_CLI_NAME so hints name it. */
-export function cliName(env: NodeJS.ProcessEnv = process.env): string {
-  return env.PASEO_CLI_NAME?.trim() || "paseo";
-}
+export { cliName };
 
 export async function connectTrioClient(target: DaemonTarget): Promise<DaemonClient> {
   const client = await connectToDaemon({ target });

@@ -306,6 +306,31 @@ if ! command -v opencode >/dev/null 2>&1; then
     "'opencode' not found. Install: npm install -g opencode-ai, then 'opencode auth login' and pick OpenRouter. Without it only fake runs work."
 fi
 
+# LAN needs a daemon password: without one the daemon stays on 127.0.0.1, also in config.json,
+# so a later `paseo-trio daemon start` cannot expose it unauthenticated.
+LAN_DOWNGRADED=0
+if [ "$LAN" -eq 1 ]; then
+  if ! "$NODE_BIN" -e '
+    const fs = require("node:fs");
+    const file = require("node:path").join(process.argv[1], "config.json");
+    try {
+      const c = JSON.parse(fs.readFileSync(file, "utf8"));
+      process.exit(c.daemon?.auth?.password ? 0 : 1);
+    } catch {
+      process.exit(1);
+    }
+  ' "$TRIO_HOME"; then
+    LAN=0
+    LAN_DOWNGRADED=1
+    warn "--lan ohne Daemon-Passwort: Der Daemon bleibt auf 127.0.0.1. Erst Passwort setzen, dann den Installer mit --lan erneut starten:
+    paseo-trio daemon set-password
+    scripts/install-trio.sh --lan" \
+      "--lan without a daemon password: the daemon stays on 127.0.0.1. Set a password first, then re-run the installer with --lan:
+    paseo-trio daemon set-password
+    scripts/install-trio.sh --lan"
+  fi
+fi
+
 # Port: free, or already held by our own daemon.
 PORT_HOST="127.0.0.1"
 [ "$LAN" -eq 1 ] && PORT_HOST="0.0.0.0"
@@ -418,27 +443,6 @@ if [ "$NO_START" -eq 1 ]; then
   exit 0
 fi
 
-if [ "$LAN" -eq 1 ]; then
-  if ! "$NODE_BIN" -e '
-    const fs = require("node:fs");
-    const file = require("node:path").join(process.argv[1], "config.json");
-    try {
-      const c = JSON.parse(fs.readFileSync(file, "utf8"));
-      process.exit(c.daemon?.auth?.password ? 0 : 1);
-    } catch {
-      process.exit(1);
-    }
-  ' "$TRIO_HOME"; then
-    warn "--lan ohne Passwort: Der Daemon wird NICHT gestartet. Erst Passwort setzen, dann starten:
-    paseo-trio daemon set-password
-    paseo-trio daemon start" \
-      "--lan without a password: the daemon is NOT started. Set a password first, then start:
-    paseo-trio daemon set-password
-    paseo-trio daemon start"
-    exit 0
-  fi
-fi
-
 step "Daemon starten" "Starting the daemon"
 paseo_cli daemon start --timeout 120 ||
   die "Daemon-Start fehlgeschlagen. Log: $TRIO_HOME/daemon.log" "Daemon failed to start. Log: $TRIO_HOME/daemon.log"
@@ -453,6 +457,9 @@ fi
 if [ "$LAN" -eq 1 ]; then
   say "Vom Handy im selben Netz: http://<IP-dieses-Rechners>:${PORT}/ (Passwort nötig)." \
     "From your phone on the same network: http://<this-machine-IP>:${PORT}/ (password required)."
+fi
+if [ "$LAN_DOWNGRADED" -eq 1 ]; then
+  say "Hinweis: --lan wurde ohne Passwort NICHT angewendet (nur 127.0.0.1)." "Note: --lan was NOT applied without a password (127.0.0.1 only)."
 fi
 say "Nächste Schritte:" "Next steps:"
 printf '  paseo-trio trio doctor\n  paseo-trio daemon status\n'
