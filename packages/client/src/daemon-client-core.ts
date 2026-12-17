@@ -1164,6 +1164,28 @@ export type FetchWorkspacesOptions = Omit<FetchWorkspacesRequest, "type" | "requ
 };
 export type FetchWorkspacesEntry = FetchWorkspacesPayload["entries"][number];
 export type FetchWorkspacesPageInfo = FetchWorkspacesPayload["pageInfo"];
+type TrioRequestOptions<TType extends `trio.${string}.request`> = Omit<
+  Extract<SessionInboundMessage, { type: TType }>,
+  "type" | "requestId"
+> & { requestId?: string };
+type TrioResponsePayload<TType extends `trio.${string}.response`> = Extract<
+  SessionOutboundMessage,
+  { type: TType }
+>["payload"];
+export type TrioStartRunOptions = TrioRequestOptions<"trio.run.start.request">;
+export type TrioListRunsOptions = TrioRequestOptions<"trio.run.list.request">;
+export type TrioRunOptions = TrioRequestOptions<"trio.run.get.request">;
+export type TrioGetLogsOptions = TrioRequestOptions<"trio.run.logs.request">;
+export type TrioResumeRunOptions = TrioRequestOptions<"trio.run.resume.request">;
+export type TrioGetConfigOptions = TrioRequestOptions<"trio.config.get.request">;
+export type TrioStartRunPayload = TrioResponsePayload<"trio.run.start.response">;
+export type TrioListRunsPayload = TrioResponsePayload<"trio.run.list.response">;
+export type TrioGetRunPayload = TrioResponsePayload<"trio.run.get.response">;
+export type TrioGetLogsPayload = TrioResponsePayload<"trio.run.logs.response">;
+export type TrioGetDiffPayload = TrioResponsePayload<"trio.run.diff.response">;
+export type TrioCancelRunPayload = TrioResponsePayload<"trio.run.cancel.response">;
+export type TrioResumeRunPayload = TrioResponsePayload<"trio.run.resume.response">;
+export type TrioGetConfigPayload = TrioResponsePayload<"trio.config.get.response">;
 export type WorkspaceLabelListPayload = Extract<
   SessionOutboundMessage,
   { type: "workspace.label.list.response" }
@@ -8547,6 +8569,68 @@ export class DaemonClientCore {
         ...(options.expiresAt !== undefined ? { expiresAt: options.expiresAt } : {}),
       },
       responseType: "schedule/update/response",
+    });
+  }
+
+  // Trio runs. Gate on `server_info.features.trio`; older daemons answer these with an error.
+  trioStartRun(options: TrioStartRunOptions): Promise<TrioStartRunPayload> {
+    const { requestId, ...params } = options;
+    return this.sendNamespacedCorrelatedSessionRequest<"trio.run.start.response">({
+      requestId,
+      message: { type: "trio.run.start.request", ...params },
+    });
+  }
+
+  trioListRuns(options: TrioListRunsOptions = {}): Promise<TrioListRunsPayload> {
+    const { requestId, ...params } = options;
+    return this.sendNamespacedCorrelatedSessionRequest<"trio.run.list.response">({
+      requestId,
+      message: { type: "trio.run.list.request", ...params },
+    });
+  }
+
+  trioGetRun(options: TrioRunOptions): Promise<TrioGetRunPayload> {
+    return this.sendNamespacedCorrelatedSessionRequest<"trio.run.get.response">({
+      requestId: options.requestId,
+      message: { type: "trio.run.get.request", runId: options.runId },
+    });
+  }
+
+  trioGetLogs(options: TrioGetLogsOptions): Promise<TrioGetLogsPayload> {
+    const { requestId, ...params } = options;
+    return this.sendNamespacedCorrelatedSessionRequest<"trio.run.logs.response">({
+      requestId,
+      message: { type: "trio.run.logs.request", ...params },
+    });
+  }
+
+  trioGetDiff(options: TrioRunOptions): Promise<TrioGetDiffPayload> {
+    return this.sendNamespacedCorrelatedSessionRequest<"trio.run.diff.response">({
+      requestId: options.requestId,
+      message: { type: "trio.run.diff.request", runId: options.runId },
+    });
+  }
+
+  trioCancelRun(options: TrioRunOptions): Promise<TrioCancelRunPayload> {
+    return this.sendNamespacedCorrelatedSessionRequest<"trio.run.cancel.response">({
+      requestId: options.requestId,
+      message: { type: "trio.run.cancel.request", runId: options.runId },
+    });
+  }
+
+  trioResumeRun(options: TrioResumeRunOptions): Promise<TrioResumeRunPayload> {
+    const { requestId, ...params } = options;
+    return this.sendNamespacedCorrelatedSessionRequest<"trio.run.resume.response">({
+      requestId,
+      message: { type: "trio.run.resume.request", ...params },
+    });
+  }
+
+  trioGetConfig(options: TrioGetConfigOptions = {}): Promise<TrioGetConfigPayload> {
+    const { requestId, ...params } = options;
+    return this.sendNamespacedCorrelatedSessionRequest<"trio.config.get.response">({
+      requestId,
+      message: { type: "trio.config.get.request", ...params },
     });
   }
 

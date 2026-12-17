@@ -147,6 +147,8 @@ import {
 import { workspaceRegistryFiles } from "./workspace-registry-storage.js";
 import { CheckoutDiffManager } from "./checkout-diff-manager.js";
 import { ScheduleService } from "./schedule/service.js";
+import { TrioService } from "./trio/service.js";
+import { isTrioAgentRecord } from "./trio/agent-labels.js";
 import { DaemonConfigStore, type MutableDaemonConfig } from "./daemon-config-store.js";
 import {
   resolveDaemonToolsFromConfigOptions,
@@ -1209,7 +1211,8 @@ async function assemblePaseoDaemon({
       prompt: daemonConfigStore.get().resumePrompt ?? "Resume working.",
     }),
     eligible: async (record) =>
-      !record.workspaceId || !(await workspaceRegistry?.get(record.workspaceId))?.archivedAt,
+      !isTrioAgentRecord(record) &&
+      (!record.workspaceId || !(await workspaceRegistry?.get(record.workspaceId))?.archivedAt),
     dispatch: (agentId, prompt) => {
       if (!wsServer) throw new Error("Daemon is not accepting agent messages");
       return sendPromptToAgent({
@@ -1630,6 +1633,20 @@ async function assemblePaseoDaemon({
   });
   // Only occurrences before recovery count as downtime. Later slots wait for plugin startup.
   await scheduleService.recover();
+  const trioService = new TrioService({
+    paseoHome: config.paseoHome,
+    logger,
+    agentManager,
+    agentStorage,
+    createAgent,
+    // No first-agent context: the trio branch keeps its name instead of being auto-renamed.
+    createWorktreeWorkspace: async (input) => {
+      const result = await createPaseoWorktreeForTools(input);
+      await emitWorkspaceUpdatesExternal([result.workspace.workspaceId]);
+      return result;
+    },
+  });
+  await trioService.recover();
 
   const changeRequestWatches = createChangeRequestWatches({
     router: createChangeRequestRouter({ forgeResolver }),
@@ -2312,11 +2329,14 @@ async function assemblePaseoDaemon({
               mcpServer,
               workspaceArchiveFactory,
               projectIconStore,
+              trioService,
             );
             pluginRuntime.bindPaseoSessionHost(wsServer);
             await pluginRuntime.start();
             // Scheduled runs open agents, so dispatch waits until plugins have started.
             await scheduleService.start();
+            // Trio runs open agents too; runs a previous daemon left running resume here.
+            await trioService.start();
             providerSnapshotManager.settlePluginProviders();
             connectAgentMessageLifecycle(wsServer.agentMessages, wsServer.agentQueue, (agentId) =>
               wsServer?.evictAgentNotificationState(agentId),
@@ -2393,6 +2413,7 @@ async function assemblePaseoDaemon({
       scriptHealthMonitor.start();
     } catch (error) {
       await scheduleService.stop().catch(() => undefined);
+      await trioService.stop().catch(() => undefined);
       agentMcpTokens.clear();
       await ownerListener?.close().catch(() => undefined);
       ownerListener = null;
@@ -2439,6 +2460,8 @@ async function assemblePaseoDaemon({
         .stop()
         .catch((error) => logger.warn({ err: error }, "Failed to stop MCP Server"));
       await hubRelationships.stop();
+      // Stop trio loops before agents close, so a closing agent is not read as a failed turn.
+      await trioService.stop();
       workspaceReconciliation.dispose();
       scriptHealthMonitor.stop();
       unsubscribeIdleRuntimeCleanup();
